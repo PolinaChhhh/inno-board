@@ -143,7 +143,7 @@ a{color:var(--acc-ink);font-weight:600}
 #login form{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:24px;width:min(360px,100%);display:flex;flex-direction:column;gap:12px}
 #login .err{color:var(--bad);font-size:13px;min-height:18px}
 .who{font-size:12px;color:var(--muted)}
-body.ro #add,body.ro #del,body.ro #closeC,body.ro #reopen,body.ro #whyIn,body.ro .nadd,body.ro .wd{display:none!important}
+body.ro [data-pinged],body.ro [data-snz],body.ro #pingedNow,body.ro #add,body.ro #del,body.ro #closeC,body.ro #reopen,body.ro #whyIn,body.ro .nadd,body.ro .wd{display:none!important}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head><body class="ro">
 <div id="login" hidden><form id="loginF"><h2>Доска клиентов</h2><div class="meta">Вход для сотрудников INNO</div>
@@ -187,13 +187,13 @@ const STAGES=["Старт","Отделы","Передан в ТП","Отказ /
 const fin=c=>!!(c.tp||c.closed);
 const onMop=c=>c.from==="МОП"||["toImpl","toBuy","toDesign"].some(h=>c[h]==="ждём заявку от КО");
 const tilt=c=>{if(fin(c)||!c.last)return false;const d=pd(c.last);return !!d&&dd(today,d)>=30};
-const VDESC={proj:"Все клиенты по стадиям: старт (оплата, встреча, чат, передачи в отделы) → работа отделов → передан в ТП. Переключатель «Таблица» показывает то же списком.",ping:"Клиенты, от которых мы ждём ответа. Колонки показывают, какой отдел стоит из-за клиента. Это список, кого пинговать. В «Тильт» сами встают клиенты, у которых 30+ дней не было движения, и сами уходят, как только движение появится.",mop:"Что висит на менеджерах продаж: оплата, договор и передачи в отделы. Своя колонка на каждого менеджера. Сюда сами попадают клиенты, где в «Старте» стоит «ждём заявку от КО» или «ждём от: МОП».",buy:"Закупки и доставка оборудования по статусам: передано, в работе, блокер, в доставке клиенту, выполнено.",impl:"Техническое внедрение по статусам: передано, в работе, блокер, выполнено. Красная рамка — блокер внедрения.",design:"Дизайн (заставки, баннеры, генерации) по статусам: передано, в работе, блокер, выполнено.",tp:"Финиш: кого пора передавать в ТП и кто уже передан на поддержку."};const VIEWS=[["proj","Все точки"],["ping","Клиенты"],["mop","МОП"],["buy","Закупки"],["impl","Внедрение"],["design","Дизайн"],["tp","ТП"]];
+const VDESC={today:"Что сделать сегодня: просрочки, сроки на завтра, блокеры, кого пингануть, кого дожать на старте, кого пора в ТП. «Сделано на сегодня» прячет строку до завтра.",proj:"Все клиенты по стадиям: старт (оплата, встреча, чат, передачи в отделы) → работа отделов → передан в ТП. Переключатель «Таблица» показывает то же списком.",ping:"Клиенты, от которых мы ждём ответа. Колонки показывают, какой отдел стоит из-за клиента. Это список, кого пинговать. В «Тильт» сами встают клиенты, у которых 30+ дней не было движения, и сами уходят, как только движение появится.",mop:"Что висит на менеджерах продаж: оплата, договор и передачи в отделы. Своя колонка на каждого менеджера. Сюда сами попадают клиенты, где в «Старте» стоит «ждём заявку от КО» или «ждём от: МОП».",buy:"Закупки и доставка оборудования по статусам: передано, в работе, блокер, в доставке клиенту, выполнено.",impl:"Техническое внедрение по статусам: передано, в работе, блокер, выполнено. Красная рамка — блокер внедрения.",design:"Дизайн (заставки, баннеры, генерации) по статусам: передано, в работе, блокер, выполнено.",tp:"Финиш: кого пора передавать в ТП и кто уже передан на поддержку."};const VIEWS=[["today","Сегодня"],["proj","Все точки"],["ping","Клиенты"],["mop","МОП"],["buy","Закупки"],["impl","Внедрение"],["design","Дизайн"],["tp","ТП"]];
 const DEPTS=[["impl","Внедрение","toImpl"],["buy","Закупки / доставки","toBuy"],["design","Дизайн","toDesign"]];
 const DST=["передано","в работе","блокер","выполнено"],DSTB=["передано","в работе","блокер","в доставке клиенту","выполнено"];
 const dst=k=>k==="buy"?DSTB:DST;
 const HAND=["","✓","ждём заявку от КО","не нужно"],FROM=["","клиент","МОП","внедрение","закупки","дизайн","тех","проджект"],WBY=["","проджект","внедрение","закупки","дизайн"];
 const waitBy=c=>{if(c.waitBy)return c.waitBy;if(calc(c).stage===0)return "проджект";const s=calc(c),M={impl:"внедрение",buy:"закупки",design:"дизайн"};const k=["impl","buy","design"].find(k=>s.dep[k].need&&s.dep[k].st==="блокер")||["impl","buy","design"].find(k=>s.dep[k].need&&s.dep[k].st==="в работе");return k?M[k]:""};
-let showClosed=false,ME="",RO=true,db=null,col=null,clients=[],view="proj",layout="board",open=null,confirmDel=false,net="",q="",mopF="",blkF=false;
+let showClosed=false,ME="",RO=true,db=null,col=null,clients=[],view="today",layout="board",open=null,confirmDel=false,net="",q="",mopF="",blkF=false;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -270,7 +270,7 @@ function filtered(){
   return clients.filter(c=>(!net||c.net===net)&&(!mopF||c.mop===mopF)&&(!qq||(c.name+" "+c.product+" "+prodLine(c)).toLowerCase().includes(qq))&&(!blkF||calc(c).blk.length));
 }
 function renderControls(){
-  const vb=([k,l])=>`<button aria-pressed="${k===view}" data-v="${k}">${l}</button>`;$("views").innerHTML=vb(VIEWS[0])+`<span class="grp"><span class="grpl">В работе</span>${VIEWS.slice(1).map(vb).join("")}</span>`;
+  const vb=([k,l])=>`<button aria-pressed="${k===view}" data-v="${k}">${l}</button>`;$("views").innerHTML=vb(VIEWS[0])+vb(VIEWS[1])+`<span class="grp"><span class="grpl">В работе</span>${VIEWS.slice(2).map(vb).join("")}</span>`;
   const nets=[...new Set(clients.map(c=>c.net).filter(Boolean))].sort();
   $("net").innerHTML=`<option value="">Все точки</option>`+nets.map(n=>`<option${n===net?" selected":""}>${esc(n)}</option>`).join("");
   const mops=[...new Set(clients.map(c=>c.mop).filter(Boolean))].sort();
@@ -286,6 +286,7 @@ function table(list){
 function render(){
   renderControls();$("vdesc").textContent=VDESC[view]||"";
   const L=filtered(),act=L.filter(c=>!fin(c)),m=$("main");
+  if(view==="today"){m.innerHTML=todayHtml();return}
   if(view==="proj")m.innerHTML=layout==="table"?table(L.filter(c=>showClosed||!c.closed)):cols(STAGES.slice(0,showClosed?4:3).map((t,j)=>colHtml(t,L.filter(c=>calc(c).stage===j),"proj")));
   else if(view==="ping"){const T=act.filter(tilt),P=act.filter(c=>c.from==="клиент"&&!tilt(c)),g=w=>P.filter(c=>waitBy(c)===w);
     m.innerHTML=cols([colHtml("Ждёт проджект",g("проджект"),"ping"),colHtml("Ждёт внедрение",g("внедрение"),"ping"),colHtml("Ждут закупки",g("закупки"),"ping"),colHtml("Ждёт дизайн",g("дизайн"),"ping"),colHtml("Не указано, кто ждёт",g(""),"ping"),colHtml("Тильт: молчит 30+ дней",T,"ping")])}
@@ -294,6 +295,63 @@ function render(){
   else if(view==="tp")m.innerHTML=cols([colHtml("Отделы готовы, пора передавать в ТП",act.filter(c=>{const s=calc(c);return s.stage===1&&s.allDone}),"proj"),colHtml("Передан в ТП",L.filter(c=>c.tp&&!c.closed),"proj")]);
   else m.innerHTML=cols(dst(view).map(st=>colHtml(st[0].toUpperCase()+st.slice(1),act.filter(c=>{const d=calc(c).dep[view];return d.need&&(d.hand==="✓"||d.st)&&(d.st||"передано")===st}),view)));
 }
+/* today */
+const DEPN={impl:"внедрение",buy:"закупки",design:"дизайн"};
+const ago=s=>{const d=pd(s);return d?dd(today,d):null};
+const ruD=s=>{const m=/^(\d\d)\.(\d\d)\.(\d{4})/.exec(s||"");return m?`${m[3]}-${m[2]}-${m[1]}`:""};
+function blkSince(c,k){const L=(c.log||[]).slice().reverse();const i=L.findIndex(l=>l.includes(`: ${LABEL[k]} — `));if(i<0||!L[i].endsWith("блокер"))return null;return ago(ruD(L[i]))}
+const cliWait=c=>c.from==="клиент"||/клиент/i.test(c.wait||"");
+function startSince(c){return ago(c.meet)??ago(c.created)}
+function todos(){
+  const out=[],add=(g,c,why,key)=>{if((c.snz||{})[key]!==TODAY)out.push({g,c,why,key})};
+  clients.filter(c=>!fin(c)&&(!mopF||c.mop===mopF)).forEach(c=>{const s=calc(c);
+    ["impl","buy","design"].forEach(k=>{const d=s.dep[k];if(!d.need||!d.date||d.st==="выполнено")return;const n=dd(d.date,today);
+      if(n<0)add(0,c,`${DEPN[k]}: просрочено на ${days(-n)}`,"late"+k);else if(n<=1)add(1,c,`${DEPN[k]}: срок ${n===0?"сегодня":"завтра"}`,"due"+k)});
+    ["impl","buy","design"].forEach(k=>{const d=s.dep[k];if(!d.need||d.st!=="блокер")return;const b=blkSince(c,k);
+      if(cliWait(c))return;if(b!=null&&b<3)return;add(2,c,`${DEPN[k]}: блокер${b!=null?" "+days(b):""}${c.wait?" · "+c.wait.slice(0,80):""}`,"blk"+k)});
+    if(cliWait(c)&&!tilt(c)){const q=ago(c.last),p=ago(c.ping);if((q==null||q>=5)&&(p==null||p>=7))add(3,c,`молчит ${q==null?"давно":days(q)}, наш пинг ${p==null?"не было":days(p)+" назад"}`,"ping")}
+    if(s.stage===0&&c.paid){const a=startSince(c);const ko=["toImpl","toBuy","toDesign"].filter(h=>c[h]==="ждём заявку от КО");const rest=s.miss.filter(x=>x!=="оплата");
+      if(a!=null&&a>=7&&rest.length)add(4,c,`старт ${days(a)}: ${ko.length?"ждём заявку от КО ("+c.mop+"), ":""}не хватает: ${rest.join(", ")}`,"start")}
+    if(s.stage===1&&s.allDone)add(5,c,"все отделы готовы, можно передавать в ТП","tp")});
+  return out}
+const TG=["Просрочено","Срок сегодня или завтра","Блокеры (3+ дня, ждём не клиента)","Пингануть клиента","Дожать старт (7+ дней)","Пора в ТП"];
+function todayHtml(){const T=todos();
+  return `<div class="pn" style="margin-bottom:10px"><h3>Сегодня ${T.length} ${plural(T.length,"дело","дела","дел")}</h3></div>`+(TG.map((t,g)=>{const L=T.filter(x=>x.g===g);if(!L.length)return "";
+    return `<div class="pn" style="margin-bottom:10px"><h3>${t} <span class="pill">${L.length}</span></h3>${L.map(x=>`<div class="drow" style="border-top:1px solid var(--line);padding-top:6px"><button class="btn" data-open="${esc(x.c.id)}" style="text-align:left;flex:1"><b>${esc(x.c.name)}</b><div class="meta">${esc(x.why)}</div></button>${x.g===3?`<button class="btn" data-pinged="${esc(x.c.id)}">Пинганула</button>`:""}<button class="btn" data-snz="${esc(x.c.id)}|${x.key}">Сделано на сегодня</button></div>`).join("")}</div>`}).join("")||'<div class="pn">На сегодня всё чисто.</div>')}
+/* first message */
+function letter(c){const r=l=>pyv(c,l);const eq=r("Оборудование"),g=r("Позиций для генерации"),lic=r("Лицензия"),adr=r("Адрес точки");
+  return `Добрый день, [имя]! Меня зовут ${ME||"[имя проджекта]"}, я ваш проджект в INNO. С сегодняшнего дня веду ваш проект до запуска: все вопросы по срокам и ходу работ — ко мне.
+
+Ниже фиксирую, о чём мы договорились на встрече. Если что-то не так, напишите, пожалуйста, поправим.
+
+Что вы приобрели
+— ${c.product||prodLine(c)||"[продукт]"}
+— Точки: ${adr||"[адрес]"}
+— Оборудование: ${eq&&!/^(нет|пока нет)$/i.test(eq)?eq:"[что, модель, количество]"}
+— Лицензия: ${lic||"[тип, срок]"}
+— Оформление меню: ${g&&g!=="0"?g+" позиций":"[N позиций / не входит]"}
+
+О чём ещё договорились
+— [Особые договорённости]
+
+Что на вашей стороне
+— Монтаж оборудования на точке
+— Доступы к iiko
+— Фискальный регистратор через вашего дилера iiko
+— Банковский терминал через ваш банк
+
+Пошаговый план запуска — в дорожной карте во вложении. По каждому этапу там отмечено, что делаете вы, а что мы.
+
+Кто за что отвечает
+— Ход проекта, сроки, любые вопросы — ${ME||"[имя проджекта]"}
+— Настройка и подключение — команда внедрения, @Inno_Support_bot
+— Оборудование и доставка — снабжение
+— Оформление меню — команда дизайна, @inno_design_bot. Два круга правок входят в пакет, изменения после сдачи оплачиваются отдельно
+— Счета и документы — отдел финансового учета и контроля
+— После запуска: технические вопросы и сбои — техническая поддержка, @inno_assist_bot
+
+Что дальше
+Посмотрите, пожалуйста, дорожную карту и начните готовить пункты со своей стороны, особенно доступы к iiko: на них обычно уходит больше всего времени. По срокам каждого этапа буду держать вас в курсе здесь.`}
 /* client page */
 const opt=(list,v)=>list.map(x=>`<option value="${esc(x)}"${x===(v||"")?" selected":""}>${esc(x||"—")}</option>`).join("");
 const inp=(c,k,l,t="text")=>`<label>${l}<input data-f="${k}" type="${t}" value="${esc(c[k]||"")}"></label>`;
@@ -323,12 +381,12 @@ function page(){
    <div class="tile"><small>Статус</small><b class="sm" style="${stCls}">${esc(stTxt)}</b></div></div>
   <div class="grid"><div style="display:flex;flex-direction:column;gap:12px">
    <div class="pn"><h3>Отделы</h3>${gantt(c,s)}</div>
-   <div class="pn"><h3>Чего ждём и от кого</h3><div class="f2"><label>От кого<select data-f="from">${opt(FROM,c.from)}</select></label><label>Кто ждёт<select data-f="waitBy">${opt(WBY,c.waitBy||"")}</select></label></div><div class="f2">${inp(c,"last","Клиент последний раз писал","date")}${inp(c,"ping","Наш последний пинг","date")}</div><div class="meta">${tilt(c)?"В тильте: молчит "+days(calc(c).quiet)+". ":""}Даты ставит вечерний скрипт по телеге; для чатов в MAX и звонков можно поставить руками. 30+ дней тишины = тильт.</div><div class="nadd"><input id="waitIn" placeholder="Новая ждулка: чего ждём…"><button class="btn" id="addWait">Добавить</button></div>
+   <div class="pn"><h3>Чего ждём и от кого</h3><div class="f2"><label>От кого<select data-f="from">${opt(FROM,c.from)}</select></label><label>Кто ждёт<select data-f="waitBy">${opt(WBY,c.waitBy||"")}</select></label></div><div class="f2">${inp(c,"last","Клиент последний раз писал","date")}${inp(c,"ping","Наш последний пинг","date")}</div><button class="btn" id="pingedNow" style="align-self:flex-start">Пинганула сегодня</button><div class="meta">${tilt(c)?"В тильте: молчит "+days(calc(c).quiet)+". ":""}Даты ставит вечерний скрипт по телеге; для чатов в MAX и звонков можно поставить руками. 30+ дней тишины = тильт.</div><div class="nadd"><input id="waitIn" placeholder="Новая ждулка: чего ждём…"><button class="btn" id="addWait">Добавить</button></div>
     ${wnorm(c).map((x,i)=>({x,i})).reverse().map(({x,i})=>`<div class="note${x.done?" dn":""}"><small>${esc(x.d||"раньше")}${x.by?" · оставил(а): "+esc(x.by):""}${x.from?" · от: "+esc(x.from):""}${x.done?" · получено "+esc(x.done)+(x.doneBy?" ("+esc(x.doneBy)+")":""):""}</small>${esc(x.t)}${x.done?"":`<button class="wd" data-wd="${i}">получено</button>`}</div>`).join("")||'<div class="meta">Пока ничего не ждём</div>'}</div>
    <div class="pn"><h3>Заметки</h3><div class="nadd"><input id="noteIn" placeholder="Написать заметку…"><button class="btn" id="addNote">Добавить</button></div>
     ${notes.map(n=>`<div class="note"><small>${esc(n.d)}${n.by?" · автор: "+esc(n.by):""}</small>${esc(n.t)}</div>`).join("")||'<div class="meta">Пока нет заметок</div>'}</div>
   </div><div style="display:flex;flex-direction:column;gap:12px">
-   <div class="pn"><h3>Ссылки</h3>${okUrl(c.pyrus)?`<a class="btn pri" style="text-align:center;text-decoration:none" href="${esc(c.pyrus)}">Открыть в Pyrus</a>`:""}${okUrl(c.chatUrl)?`<a class="btn" style="text-align:center;text-decoration:none" href="${esc(c.chatUrl)}">Чат с клиентом</a>`:""}${inp(c,"pyrus","Pyrus","url")}${inp(c,"chatUrl","Чат с клиентом","url")}</div>
+   <div class="pn"><h3>Ссылки</h3><button class="btn" id="copyLetter">Скопировать первое письмо клиенту</button><div class="meta" id="letterMsg"></div>${okUrl(c.pyrus)?`<a class="btn pri" style="text-align:center;text-decoration:none" href="${esc(c.pyrus)}">Открыть в Pyrus</a>`:""}${okUrl(c.chatUrl)?`<a class="btn" style="text-align:center;text-decoration:none" href="${esc(c.chatUrl)}">Чат с клиентом</a>`:""}${inp(c,"pyrus","Pyrus","url")}${inp(c,"chatUrl","Чат с клиентом","url")}</div>
    <div class="pn"><h3>Старт</h3><label class="chk"><input type="checkbox" data-f="paid"${c.paid?" checked":""}>Оплачено и договор подписан</label>${inp(c,"meet","Проджект взял","date")}
     <label class="chk"><input type="checkbox" data-f="chat"${c.chat?" checked":""}>Создан чат и привет. письмо</label>
     ${DEPTS.map(([,n,h])=>`<label>Передача: ${n.toLowerCase()}<select data-f="${h}">${opt(HAND,c[h])}</select></label>`).join("")}</div>
@@ -387,6 +445,10 @@ document.addEventListener("click",async e=>{
     await save(open,"tpq",null,{tpqs:[...(c.tpqs||[]),{t:c.tpq.t,at:c.tpq.at,end:new Date().toISOString(),w}].slice(-50),log:[...(c.log||[]),`${new Date().toLocaleDateString("ru-RU")}: ТП ответила, ждали ${w}`].slice(-60)})}
   if(id==="closeC"&&open){const w=($("whyIn").value||"").trim();await save(open,"closed",true,{closedWhy:w,closedD:new Date().toLocaleDateString("ru-RU"),closedBy:ME})}
   if(id==="reopen"&&open)await save(open,"closed",false);
+  const pg=e.target.closest("[data-pinged]");if(pg){await col.doc(pg.dataset.pinged).update({ping:TODAY});return}
+  const sz=e.target.closest("[data-snz]");if(sz){const [cid,key]=sz.dataset.snz.split("|");const c=clients.find(x=>x.id===cid);await col.doc(cid).update({snz:{...((c&&c.snz)||{}),[key]:TODAY}});return}
+  if(id==="pingedNow"&&open){await save(open,"ping",TODAY);return}
+  if(id==="copyLetter"&&open){const c=clients.find(x=>x.id===open);const t=letter(c);try{await navigator.clipboard.writeText(t);$("letterMsg").textContent="Скопировано. Замени [имя] и то, что в скобках, и приложи дорожную карту."}catch(err){$("letterMsg").innerHTML='<textarea class="copybox" readonly></textarea>';const ta=$("letterMsg").querySelector("textarea");ta.value=t;ta.select()}return}
   if(id==="del"){confirmDel=true;page()}
   if(id==="delNo"){confirmDel=false;page()}
   if(id==="delYes"&&open){const d=open;closePage();try{await col.doc(d).delete();setStatus("Клиент удалён")}catch(err){setStatus("Не удалось удалить.",true)}}
