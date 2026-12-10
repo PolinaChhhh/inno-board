@@ -352,7 +352,7 @@ const pending={};
 async function save(id,k,v,extra){
   const c=clients.find(x=>x.id===id);if(!c||!col)return;
   const DK={toImpl:"impl",toBuy:"buy",toDesign:"design"}[k];if(DK){extra={...(extra||{})};if(v==="не нужно")extra[DK]="не нужно";else if(c[DK]==="не нужно")extra[DK]=""}
-  const patch={[k]:v,last:TODAY,...(extra||{})};
+  const patch={[k]:v,...(extra||{})};
   if(LABEL[k]){const val=typeof v==="boolean"?(v?"✓":"снято"):(/D$|^meet$|^tp$/.test(k)?ru(v):v)||"очищено";patch.log=[...(c.log||[]),`${new Date().toLocaleDateString("ru-RU")}: ${LABEL[k]} — ${val}`].slice(-60)}
   try{await col.doc(id).update(patch);setStatus("Сохранено")}catch(e){setStatus("Не сохранилось, попробуй ещё раз.",true)}
 }
