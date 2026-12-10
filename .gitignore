@@ -1,0 +1,5 @@
+_private/
+*.json
+.env
+__pycache__/
+supabase/.temp/

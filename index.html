@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Доска клиентов INNO</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=Unbounded:wght@500;600&display=swap">
+<style>
+/* VOICE work tool, calm and dense; styled after the INNO design team tracker Polina liked
+   IDEA project manager's tracker: same stages and statuses as the Google sheet, seen through each stakeholder
+   PICTURE the board / table itself; client page with tiles and a department timeline
+   COLOUR neutral ground, white panels, one blue accent, red blockers, amber waiting
+   TYPE Space Grotesk headings + Inter
+   LAYOUT header, «чей взгляд» switch + filters, board or table; client page replaces the list */
+:root{--bg:#F6F6F3;--surface:#fff;--s2:#F6F6F3;--line:#E4E5DF;--fg:#1A1F1C;--muted:#6B736E;--accent:#B6F23B;--accent2:#B6F23B;--accent-soft:#E9F7C4;--acc-ink:#2F4A0A;--on:#1A1F1C;--ind:#2F4A0A;--ind-soft:#E9F7C4;--ok:#4C8A0E;--ok-soft:#E9F7C4;--warn:#8A3A12;--warn-soft:#FFE3D1;--bad:#B42318;--bad-soft:#FDE4E1;--wait:#5b4fc4;--wait-soft:#edeafb;--segbg:#ECEDE7;--sh:0 1px 3px rgba(26,31,28,.06);color-scheme:light}
+:root[data-theme="dark"]{--bg:#1A1F1C;--surface:#232A26;--s2:#1E2421;--line:rgba(255,255,255,.12);--fg:#F4F4EF;--muted:#AEB7B1;--accent:#B6F23B;--accent2:#B6F23B;--accent-soft:rgba(182,242,59,.14);--acc-ink:#B6F23B;--on:#1A1F1C;--ind:#B6F23B;--ind-soft:rgba(182,242,59,.14);--ok:#9BDB3A;--ok-soft:rgba(125,190,30,.18);--warn:#FFB48A;--warn-soft:rgba(255,180,138,.14);--bad:#FF7A6E;--bad-soft:rgba(229,72,59,.18);--wait:#ad9cff;--wait-soft:#2c2a42;--segbg:#141816;--sh:0 1px 3px rgba(0,0,0,.3);color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+.vdesc{font-size:13px;color:var(--muted);background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin-bottom:10px}
+body{background:var(--bg);color:var(--fg);font:14px/1.5 Manrope,system-ui,sans-serif;margin:0;padding:20px max(16px,3vw) 40px;overflow-x:clip}
+h1,h2,h3{font-family:Unbounded,Manrope,sans-serif;font-weight:600;margin:0;letter-spacing:-.01em}
+h1{font-size:clamp(24px,3.5vw,32px)}h2{font-size:22px}h3{font-size:15px;margin-bottom:8px}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+a{color:var(--acc-ink)}
+.wrap{max-width:1440px;margin:0 auto;display:flex;flex-direction:column;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.left{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btn{border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px;min-height:38px}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on)}
+.btn.bad{color:var(--bad)}
+.lbl{font-size:12px;color:var(--muted)}
+.status{font-size:12px;color:var(--muted)}.status.err{color:var(--bad);font-weight:600}
+.seg{display:flex;flex-wrap:wrap;gap:3px;background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:3px}
+.seg button{border:0;background:none;padding:6px 11px;border-radius:6px;color:var(--muted)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--on)}
+.grp{display:flex;flex-wrap:wrap;gap:3px;align-items:center;border-left:1px solid var(--line);margin-left:4px;padding-left:8px}
+.grpl{font-size:11px;color:var(--muted);margin-right:4px}
+.sel,.search{border:1px solid var(--line);border-radius:8px;background:var(--surface);padding:7px 9px;font-size:14px;min-height:38px}
+.scroll{overflow-x:auto;padding-bottom:6px}
+.cols{display:grid;grid-template-columns:repeat(var(--n,4),minmax(220px,1fr));gap:10px;min-width:calc(var(--n,4)*230px)}
+.col{background:color-mix(in srgb,var(--line) 40%,transparent);border-radius:9px;padding:8px;display:flex;flex-direction:column;gap:8px;min-height:140px}
+.col-h{display:flex;justify-content:space-between;font-weight:600;font-size:13px;padding:2px 4px}
+.col-h span{color:var(--muted);font-weight:400}
+.empty{color:var(--muted);font-size:12px;padding:4px}
+.card{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--line);border-radius:8px;padding:9px 10px;text-align:left;display:flex;flex-direction:column;gap:5px;width:100%}
+.card.blk{border-left-color:var(--bad)}
+.card:hover{border-color:var(--accent)}
+.name{font-weight:600}
+.meta{font-size:12px;color:var(--muted)}
+.drow{display:flex;justify-content:space-between;gap:6px;font-size:12px;align-items:center}
+.pill{font-size:11px;padding:1px 8px;border-radius:999px;background:var(--s2);color:var(--muted);white-space:nowrap}
+.p-bl{background:var(--bad-soft);color:var(--bad);font-weight:600}.p-ok{background:var(--ok-soft);color:var(--ok)}.p-wk{background:var(--accent-soft);color:var(--acc-ink)}.p-dl{background:var(--warn-soft);color:var(--warn)}.p-wt{background:var(--wait-soft);color:var(--wait)}
+.wait{font-size:12px;color:var(--fg);border-top:1px dashed var(--line);padding-top:5px}
+.wait b{color:var(--wait);font-weight:600}
+.i0{background:var(--ok-soft);color:var(--ok)}.i1{background:var(--warn-soft);color:var(--warn)}.i2{background:var(--bad-soft);color:var(--bad);font-weight:600}
+.bar{height:4px;border-radius:2px;background:var(--line);overflow:hidden;width:100%}.bar i{display:block;height:100%;background:var(--ok)}
+table{width:100%;border-collapse:collapse;background:var(--surface);border-radius:9px;overflow:hidden;font-size:13px}
+th{text-align:left;font-weight:500;color:var(--muted);font-size:12px;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}
+td{padding:8px;border-bottom:1px solid var(--line);vertical-align:top}
+tr.r{cursor:pointer}tr.r:hover td{background:var(--s2)}
+td .bar{width:60px;display:inline-block;vertical-align:middle;margin-right:4px}
+/* client page */
+.back{align-self:flex-start}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:10px 12px}
+.tile small{display:block;font-size:11px;color:var(--muted)}
+.tile b{font-family:Manrope,Inter,sans-serif;font-size:22px;font-weight:600}
+.tile b.sm{font-size:16px}
+.grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:12px;align-items:start}
+.pn{background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:12px 14px;display:flex;flex-direction:column;gap:8px}
+.track{display:flex;gap:3px}.track span{flex:1;font-size:11px;padding:4px 6px;border-radius:4px;background:var(--s2);color:var(--muted);text-align:center}
+.track .past{background:var(--ok-soft);color:var(--ok)}.track .cur{background:var(--accent);color:var(--on);font-weight:600}
+.gantt{display:grid;grid-template-columns:minmax(220px,270px) 1fr;gap:6px 10px;align-items:center}
+.ghead{position:relative;height:16px;font-size:10px;color:var(--muted)}
+.ghead span{position:absolute;transform:translateX(-50%)}
+.lane{position:relative;height:22px;background:var(--s2);border-radius:5px}
+.lane i{position:absolute;top:3px;bottom:3px;border-radius:4px;min-width:6px}
+.lane .now{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--bad);opacity:.6}
+.dctl{display:grid;grid-template-columns:1fr 1fr;gap:4px}
+label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
+label.chk{flex-direction:row;align-items:center;gap:8px;font-size:14px;color:var(--fg)}
+input,select,textarea{font-size:14px;border:1px solid var(--line);border-radius:6px;padding:6px 8px;background:var(--bg);color:var(--fg);width:100%}
+input[type=checkbox]{width:18px;height:18px;flex:none}
+textarea{min-height:54px;resize:vertical}
+.f2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.note{border-left:2px solid var(--line);padding:2px 0 2px 8px;font-size:13px}
+.note small{color:var(--muted);margin-right:6px}
+.nadd{display:flex;gap:6px}.note.dn{opacity:.55}.wd{margin-left:6px;padding:1px 8px;font-size:11px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--fg);cursor:pointer}.wd:hover{border-color:var(--ok);color:var(--ok)}
+.pyg{display:grid;grid-template-columns:minmax(120px,190px) 1fr;gap:5px 12px;font-size:13px}
+.pyv{white-space:pre-line;overflow-wrap:anywhere}
+@media(max-width:600px){.pyg{grid-template-columns:1fr}}
+.log{font-size:12px;color:var(--muted);margin:0;padding-left:16px;max-height:200px;overflow:auto}
+.confirm{background:var(--bad-soft);border-radius:8px;padding:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.copybox{width:100%;min-height:110px;font-size:12px}
+@media(max-width:900px){.grid{grid-template-columns:1fr}}
+@media(max-width:600px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.gantt{grid-template-columns:1fr}.f2{grid-template-columns:1fr}}
+
+/* санпульт style */
+h1{font-weight:600;letter-spacing:-.02em}
+h3{font-size:14px}
+.btn{border-radius:12px;border:1px solid var(--line);background:var(--surface);font-weight:700}
+.btn:hover{border-color:var(--fg)}
+.btn.pri{background:var(--accent);border:0;color:var(--on);font-weight:800}
+.btn.pri:hover{background:#A6E22B}
+.seg{border:0;border-radius:14px;padding:4px;background:var(--segbg)}
+.seg button{border-radius:10px;font-weight:700;color:var(--muted);background:transparent}
+.seg button:hover{color:var(--fg)}
+.seg button[aria-pressed="true"]{background:var(--surface);color:var(--fg);box-shadow:0 1px 3px rgba(26,31,28,.12)}
+.views .seg button[aria-pressed="true"],#views button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
+.sel,.search{border-radius:12px;border:1px solid var(--line);background:var(--surface)}
+.col{background:transparent;border:1px solid var(--line);border-radius:20px;padding:12px}
+.col-h{font-family:Unbounded,Manrope,sans-serif;font-weight:600;font-size:13px}
+.col-h span{background:var(--accent);color:var(--on);border-radius:999px;padding:0 8px;font-size:12px;font-family:Manrope,sans-serif;font-weight:800}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;transition:border-color .12s}
+.card:hover{border-color:var(--fg)}
+.card.blk{box-shadow:inset 3px 0 0 var(--bad)}
+.p-wk{background:var(--accent-soft);color:var(--acc-ink);font-weight:700}
+table{border-radius:16px;border:1px solid var(--line)}
+th{background:var(--s2);font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.pn{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:16px 18px}
+.pn h3{font-family:Unbounded,Manrope,sans-serif;font-weight:600;display:flex;align-items:center;gap:8px}
+.pn h3::before{content:"";width:10px;height:10px;border-radius:3px;background:var(--accent)}
+.tiles{background:var(--accent-soft);border-radius:20px;padding:10px}:root[data-theme="dark"] .tiles{background:var(--fg)}
+.tile{border:0;background:var(--surface);color:var(--fg);border-radius:14px;box-shadow:var(--sh)}:root[data-theme="dark"] .tile{background:rgba(255,255,255,.07);color:#F4F4EF;box-shadow:none}
+.tile b{font-family:Unbounded,Manrope,sans-serif;font-weight:600;font-size:20px}
+:root[data-theme="dark"] .tiles .p-ok,:root[data-theme="dark"] .tiles [style*="--ok"]{color:#B6F23B!important}
+.tile .meta,.tile small{color:var(--muted)!important}
+:root[data-theme="dark"] .tiles{background:#141816}
+.track span{border-radius:10px;padding:6px;font-weight:700}
+.track .cur{background:var(--accent);color:var(--on)}
+.lane{background:var(--s2)}
+.lane i{border-radius:6px}
+input,select,textarea{border-radius:10px;background:var(--s2);border:1px solid var(--line)}
+input:focus,select:focus,textarea:focus{outline:2px solid var(--fg);outline-offset:0}
+:focus-visible{outline:2px solid var(--fg);outline-offset:3px}
+a{color:var(--acc-ink);font-weight:600}
+.cols{grid-template-columns:repeat(var(--n,4),minmax(250px,1fr));min-width:calc(var(--n,4)*260px)}
+.col-h{gap:8px;align-items:flex-start;line-height:1.3}
+.col-h span{flex:none}
+.drow{flex-wrap:wrap;row-gap:4px}
+.drow .pill{white-space:normal;max-width:100%;margin-left:auto;text-align:right}
+.card .pill{max-width:100%}
+@media (prefers-reduced-motion:reduce){.card{transition:none}}
+#login{position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+#login form{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:24px;width:min(360px,100%);display:flex;flex-direction:column;gap:12px}
+#login .err{color:var(--bad);font-size:13px;min-height:18px}
+.who{font-size:12px;color:var(--muted)}
+body.ro #add,body.ro #del,body.ro .nadd,body.ro .wd{display:none!important}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head><body class="ro">
+<div id="login" hidden><form id="loginF"><h2>Доска клиентов</h2><div class="meta">Вход для сотрудников INNO</div>
+<label>Почта<input id="lEmail" type="email" autocomplete="username" required></label>
+<label>Пароль<input id="lPass" type="password" autocomplete="current-password" required></label>
+<button class="btn pri" type="submit">Войти</button><div class="err" id="lErr"></div></form></div>
+<div class="wrap">
+  <div class="row">
+    <h1>Доска клиентов</h1>
+    <div class="left">
+      <div class="seg" id="theme" aria-label="Тема"><button data-th="light">☀ Светлая</button><button data-th="dark">☾ Тёмная</button></div>
+      
+      <span class="who" id="who"></span><button class="btn" id="logout">Выйти</button>
+      <button class="btn pri" id="add">+ Клиент</button>
+    </div>
+  </div>
+  <div id="listUI">
+    <div class="row" style="margin-bottom:10px">
+      <div class="left"><div class="seg" id="views"></div></div>
+      <div class="left" hidden><span class="lbl">Сеть:</span><select class="sel" id="net"></select></div>
+    </div>
+    <div class="row" style="margin-bottom:10px">
+      <div class="left">
+        <input class="search" id="q" placeholder="Поиск клиента…" style="width:200px">
+        <select class="sel" id="mopF"></select>
+        <label class="chk" style="font-size:13px"><input type="checkbox" id="blkF">Только блокеры</label>
+        <span id="layoutBox" class="seg"><button data-l="board">Доска</button><button data-l="table">Таблица</button></span>
+      </div>
+      <span class="status" id="status">Загружаю…</span>
+    </div>
+    <div class="vdesc" id="vdesc"></div>
+    <div id="copyArea" hidden></div>
+    <div class="scroll" id="main"></div>
+  </div>
+  <div id="page" hidden></div>
+</div>
+<script>
+{
+const STAGES=["Старт","Отделы","Передан в ТП"];
+const fin=c=>!!(c.tp||c.closed);
+const VDESC={proj:"Все клиенты по стадиям: старт (оплата, встреча, чат, передачи в отделы) → работа отделов → передан в ТП. Переключатель «Таблица» показывает то же списком.",ping:"Клиенты, от которых мы ждём ответа. Колонки показывают, какой отдел стоит из-за клиента. Это список, кого пинговать.",mop:"Что висит на менеджерах продаж: оплата, договор и передачи в отделы. Своя колонка на каждого менеджера.",buy:"Закупки и доставка оборудования по статусам: передано, в работе, блокер, в доставке клиенту, выполнено.",impl:"Техническое внедрение по статусам: передано, в работе, блокер, выполнено. Красная рамка — блокер внедрения.",design:"Дизайн (заставки, баннеры, генерации) по статусам: передано, в работе, блокер, выполнено.",tp:"Финиш: кого пора передавать в ТП и кто уже передан на поддержку."};const VIEWS=[["proj","Все точки"],["ping","Клиенты"],["mop","МОП"],["buy","Закупки"],["impl","Внедрение"],["design","Дизайн"],["tp","ТП"]];
+const DEPTS=[["impl","Внедрение","toImpl"],["buy","Закупки / доставки","toBuy"],["design","Дизайн","toDesign"]];
+const DST=["передано","в работе","блокер","выполнено"],DSTB=["передано","в работе","блокер","в доставке клиенту","выполнено"];
+const dst=k=>k==="buy"?DSTB:DST;
+const HAND=["","✓","ждём заявку от КО","не нужно"],FROM=["","клиент","МОП","внедрение","закупки","дизайн","тех","проджект"],WBY=["","проджект","внедрение","закупки","дизайн"];
+const waitBy=c=>{if(c.waitBy)return c.waitBy;if(calc(c).stage===0)return "проджект";const s=calc(c),M={impl:"внедрение",buy:"закупки",design:"дизайн"};const k=["impl","buy","design"].find(k=>s.dep[k].need&&s.dep[k].st==="блокер")||["impl","buy","design"].find(k=>s.dep[k].need&&s.dep[k].st==="в работе");return k?M[k]:""};
+let RO=true,db=null,col=null,clients=[],view="proj",layout="board",open=null,confirmDel=false,net="",q="",mopF="",blkF=false;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+const today=new Date();today.setHours(0,0,0,0);const TODAY=iso(today);
+const pd=s=>{const m=/^(\d{4})-(\d\d)-(\d\d)$/.exec(s||"");return m?new Date(+m[1],m[2]-1,+m[3]):null};
+const ru=s=>{const d=pd(s);return d?d.toLocaleDateString("ru-RU"):""};
+const short=d=>d?d.toLocaleDateString("ru-RU",{day:"2-digit",month:"2-digit"}):"—";
+const plural=(n,a,b,c)=>n%10===1&&n%100!==11?a:n%10>=2&&n%10<=4&&(n%100<10||n%100>=20)?b:c;
+const days=n=>n+" "+plural(n,"день","дня","дней");
+const dd=(a,b)=>Math.round((a-b)/864e5);
+const setStatus=(t,err)=>{const s=$("status");s.textContent=t;s.className="status"+(err?" err":"")};
+const pcls=s=>({"блокер":"p-bl","выполнено":"p-ok","в работе":"p-wk","в доставке клиенту":"p-dl"}[s]||"");
+const PYHIDE=["Юрлицо","ИНН","Адрес точки","Внедрение оплачено","Лояльность","Банк клиента","Часовой пояс","Тех. внедрение"];
+const wh=iso=>{const st=new Date(iso),e=new Date();if(isNaN(st))return 0;let ms=0;for(let d=new Date(st);d<e;){const nx=new Date(Math.min(e,new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)));const w=d.getDay();if(w!==0&&w!==6)ms+=nx-d;d=nx}return ms/36e5};
+const wtxt=h=>h<1?"меньше часа":h<24?Math.floor(h)+" ч":(h/24).toFixed(1).replace(".",",")+" раб. дн";
+const wcls=h=>h>=24?"p-bl":h>=8?"p-dl":"p-wk";
+const dtl=iso=>{const d=new Date(iso);return isNaN(d)?"":d.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"})};
+const okUrl=u=>/^https:\/\//.test(u||"");
+
+/* theme */
+function setTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem("inno-theme",t)}catch(e){}
+  document.querySelectorAll("[data-th]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.th===t))}
+{let t=null;try{t=localStorage.getItem("inno-theme")}catch(e){}
+ if(!t)t=document.documentElement.dataset.theme==="dark"||(!document.documentElement.dataset.theme&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";setTheme(t)}
+
+function pyv(c,l){const r=(c.py&&c.py.rows||[]).find(x=>x[0]===l);return r?String(r[1]).trim():""}
+function prodLine(c){const eq=pyv(c,"Оборудование"),g=pyv(c,"Позиций для генерации"),out=[];
+  if(eq&&!/^(нет|пока нет)$/i.test(eq))out.push(eq);if(g&&g!=="0")out.push(g+" генераций");
+  return out.length?out.join(" + "):(c.product||"")}
+function calc(c){
+  const dep={};DEPTS.forEach(([k,,h])=>dep[k]={need:c[h]==="не нужно"?false:(c[h]==="✓"||c[k]!=="не нужно"),st:c[k]==="не нужно"?"":(c[k]||""),date:pd(c[k+"D"]),hand:c[h]||""});
+  const need=DEPTS.filter(([k])=>dep[k].need),done=need.filter(([k])=>dep[k].st==="выполнено").length;
+  const miss=[],mopMiss=[];
+  if(!c.paid){miss.push("оплата");mopMiss.push("оплата и договор")}
+  if(!c.meet)miss.push("встреча");if(!c.chat)miss.push("чат и письмо");
+  DEPTS.forEach(([k,n,h])=>{if(!c[h]){miss.push("передача: "+n.toLowerCase());mopMiss.push("передача: "+n.toLowerCase())}else if(c[h]==="ждём заявку от КО")mopMiss.push("заявка от КО: "+n.toLowerCase())});
+  const stage=fin(c)?2:miss.length?0:1;
+  const ds=need.filter(([k])=>dep[k].st!=="выполнено"&&dep[k].date).map(([k,n])=>({d:dep[k].date,n})).sort((a,b)=>a.d-b.d);
+  const near=ds[0]||null,last=pd(c.last),start=pd(c.meet)||pd(c.created);
+  return {dep,stage,miss,mopMiss,allDone:need.every(([k])=>dep[k].st==="выполнено"),progress:need.length?Math.round(done/need.length*100):0,
+    near:near&&near.d,nearDep:near&&near.n,late:!!(near&&near.d<today),quiet:last?Math.max(0,dd(today,last)):null,
+    blk:need.filter(([k])=>dep[k].st==="блокер").map(([,n])=>n),start,inWork:start?Math.max(0,dd(today,start)):null};
+}
+const quiet=qq=>qq==null?"":`<span class="pill ${qq>=7?"i2":qq>=3?"i1":"i0"}">тишина ${qq===0?"сегодня":days(qq)}</span>`;
+const deptRow=(c,s,k,n)=>`<div class="drow"><span class="meta">${n}</span><span class="pill ${pcls(s.dep[k].st)}">${esc(s.dep[k].st||"передано")}${s.dep[k].date&&s.dep[k].st!=="выполнено"?" · "+short(s.dep[k].date):""}</span></div>`;
+function card(c,mode){
+  const s=calc(c);let body="";
+  const dk=DEPTS.find(d=>d[0]===mode);
+  if(dk)body=deptRow(c,s,dk[0],dk[1]);
+  else if(mode==="mop")body=s.mopMiss.length?`<div class="meta">На МОП: ${esc(s.mopMiss.join(", "))}</div>`:"";
+  else{
+    if(s.stage===0&&s.miss.length)body+=`<div class="meta">Не хватает: ${esc(s.miss.join(", "))}</div>`;
+    body+=DEPTS.filter(([k])=>s.dep[k].need&&(s.dep[k].hand||s.dep[k].st)).map(([k,n])=>deptRow(c,s,k,n)).join("");
+    if(s.stage===1)body+=`<div class="drow"><div class="bar"><i style="width:${s.progress}%"></i></div><span class="meta">${s.progress}%</span></div>${s.allDone?'<div class="meta">Отделы готовы, можно в ТП</div>':""}`;
+  }
+
+  const tpRed=false;
+  const ownBlk=dk?s.dep[dk[0]].st==="блокер":s.blk.length>0;
+  const otherBlk=dk?s.blk.filter(n=>n!==dk[1]):[];
+  if(otherBlk.length)body+=`<div class="meta">Блокер в другом отделе: ${esc(otherBlk.join(", ").toLowerCase())}</div>`;
+  const red=ownBlk||tpRed;
+  return `<button class="card${red?" blk":""}" data-open="${esc(c.id)}">
+    <div class="name">${esc(c.name||"Без названия")}</div>
+    <div class="meta">${esc(prodLine(c))}</div>${body}
+    ${c.wait?`<div class="wait">${c.from?`<b>от: ${esc(c.from)}</b> · `:""}${esc(c.wait)}</div>`:""}
+    <div class="drow"><span class="meta">${esc(c.mop)}</span>${fin(c)?'<span class="pill p-ok">в ТП</span>':""}</div>
+  </button>`;
+}
+const colHtml=(t,l,mode)=>`<section class="col"><div class="col-h">${esc(t)}<span>${l.length}</span></div>${l.map(c=>card(c,mode)).join("")||'<div class="empty">Пусто</div>'}</section>`;
+const cols=arr=>`<div class="cols" style="--n:${arr.length}">${arr.join("")}</div>`;
+function filtered(){
+  const qq=q.trim().toLowerCase();
+  return clients.filter(c=>(!net||c.net===net)&&(!mopF||c.mop===mopF)&&(!qq||(c.name+" "+c.product+" "+prodLine(c)).toLowerCase().includes(qq))&&(!blkF||calc(c).blk.length));
+}
+function renderControls(){
+  const vb=([k,l])=>`<button aria-pressed="${k===view}" data-v="${k}">${l}</button>`;$("views").innerHTML=vb(VIEWS[0])+`<span class="grp"><span class="grpl">В работе</span>${VIEWS.slice(1).map(vb).join("")}</span>`;
+  const nets=[...new Set(clients.map(c=>c.net).filter(Boolean))].sort();
+  $("net").innerHTML=`<option value="">Все точки</option>`+nets.map(n=>`<option${n===net?" selected":""}>${esc(n)}</option>`).join("");
+  const mops=[...new Set(clients.map(c=>c.mop).filter(Boolean))].sort();
+  $("mopF").innerHTML=`<option value="">Все менеджеры</option>`+mops.map(n=>`<option${n===mopF?" selected":""}>${esc(n)}</option>`).join("");
+  $("layoutBox").hidden=view!=="proj";
+  document.querySelectorAll("[data-l]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.l===layout));
+}
+function table(list){
+  return `<table><thead><tr><th>Клиент</th><th>Менеджер</th><th>Стадия</th><th>Внедрение</th><th>Закупки</th><th>Дизайн</th><th>Ближ. срок</th><th>Ждём от</th><th>Тишина</th><th>Прогресс</th></tr></thead><tbody>${list.map(c=>{const s=calc(c);
+    const dc=k=>s.dep[k].need&&(s.dep[k].hand||s.dep[k].st)?`<span class="pill ${pcls(s.dep[k].st)}">${esc(s.dep[k].st||"передано")}</span>`:`<span class="meta">—</span>`;
+    return `<tr class="r" data-open="${esc(c.id)}"><td><b>${esc(c.name)}</b><div class="meta">${esc(prodLine(c))}</div></td><td>${esc(c.mop)}</td><td>${STAGES[s.stage]}</td><td>${dc("impl")}</td><td>${dc("buy")}</td><td>${dc("design")}</td><td${s.late?' style="color:var(--bad)"':""}>${s.near?short(s.near):"—"}</td><td>${esc(c.from||"—")}</td><td>${fin(c)?"":quiet(s.quiet)}</td><td><div class="bar"><i style="width:${s.progress}%"></i></div>${s.progress}%</td></tr>`}).join("")||'<tr><td colspan="10" class="empty">Никого не нашлось</td></tr>'}</tbody></table>`;
+}
+function render(){
+  renderControls();$("vdesc").textContent=VDESC[view]||"";
+  const L=filtered(),act=L.filter(c=>!fin(c)),m=$("main");
+  if(view==="proj")m.innerHTML=layout==="table"?table(L):cols(STAGES.map((t,j)=>colHtml(t,L.filter(c=>calc(c).stage===j),"proj")));
+  else if(view==="ping"){const P=act.filter(c=>c.from==="клиент"),g=w=>P.filter(c=>waitBy(c)===w);
+    m.innerHTML=cols([colHtml("Ждёт проджект",g("проджект"),"ping"),colHtml("Ждёт внедрение",g("внедрение"),"ping"),colHtml("Ждут закупки",g("закупки"),"ping"),colHtml("Ждёт дизайн",g("дизайн"),"ping"),colHtml("Не указано, кто ждёт",g(""),"ping")])}
+  else if(view==="mop"){const mops=[...new Set(act.map(c=>c.mop||"без менеджера"))].sort();
+    m.innerHTML=cols(mops.map(n=>colHtml(n,act.filter(c=>(c.mop||"без менеджера")===n&&c.from==="МОП"),"mop")))}
+  else if(view==="tp")m.innerHTML=cols([colHtml("Отделы готовы, пора передавать в ТП",act.filter(c=>{const s=calc(c);return s.stage===1&&s.allDone}),"proj"),colHtml("Передан в ТП",L.filter(c=>fin(c)),"proj")]);
+  else m.innerHTML=cols(dst(view).map(st=>colHtml(st[0].toUpperCase()+st.slice(1),act.filter(c=>{const d=calc(c).dep[view];return d.need&&(d.hand==="✓"||d.st)&&(d.st||"передано")===st}),view)));
+}
+/* client page */
+const opt=(list,v)=>list.map(x=>`<option value="${esc(x)}"${x===(v||"")?" selected":""}>${esc(x||"—")}</option>`).join("");
+const inp=(c,k,l,t="text")=>`<label>${l}<input data-f="${k}" type="${t}" value="${esc(c[k]||"")}"></label>`;
+function gantt(c,s){
+  const ks=DEPTS.filter(([k])=>s.dep[k].need);
+  const st=s.start||today,ends=ks.map(([k])=>s.dep[k].date).filter(Boolean);
+  const from=new Date(Math.min(st,today)-2*864e5),to=new Date(Math.max(today.getTime()+10*864e5,...ends.map(d=>d.getTime()+2*864e5)));
+  const span=to-from,x=d=>Math.max(0,Math.min(100,(d-from)/span*100));
+  const ticks=[];for(let d=new Date(from);d<=to;d=new Date(d.getTime()+864e5*Math.max(1,Math.ceil(dd(to,from)/8))))ticks.push(`<span style="left:${x(d)}%">${short(d)}</span>`);
+  const col=v=>({"блокер":"var(--bad)","выполнено":"var(--ok)","в работе":"var(--accent)","в доставке клиенту":"var(--warn)"}[v]||"var(--muted)");
+  return `<div class="gantt"><div></div><div class="ghead">${ticks.join("")}</div>${ks.map(([k,n])=>{const d=s.dep[k],end=d.date||today;
+    return `<div><b style="font-size:13px">${n}</b><div class="dctl"><select data-f="${k}" aria-label="${n}: статус">${opt(["",...dst(k)],c[k]==="не нужно"?"":c[k])}</select><input type="date" data-f="${k}D" value="${esc(c[k+"D"]||"")}" aria-label="${n}: срок"></div></div>
+    <div class="lane"><i style="left:${x(st)}%;width:${Math.max(1,x(end)-x(st))}%;background:${col(d.st)};${d.date?"":"opacity:.45"}"></i><span class="now" style="left:${x(today)}%"></span></div>`}).join("")||'<p class="meta">Отделы не нужны</p>'}</div>
+    <div class="meta">Полоса от встречи до срока отдела, бледная, если срока нет. Красная линия — сегодня.</div>`;
+}
+function page(){
+  const c=clients.find(x=>x.id===open);if(!c){closePage();return}
+  const s=calc(c),stTxt=fin(c)?"передан в ТП":s.blk.length?"блокер: "+s.blk.join(", ").toLowerCase():s.late?"просрочка":s.near?"осталось "+days(Math.max(0,dd(s.near,today))):s.stage===0?"старт не закрыт":"в работе";
+  const stCls=fin(c)?"color:var(--ok)":s.blk.length||s.late?"color:var(--bad)":"color:var(--ok)";
+  const notes=(c.notes||[]).slice().reverse();
+  $("page").innerHTML=`<div class="wrap" style="max-width:none;gap:12px">
+  <button class="btn back" id="close">← К списку</button>
+  <div><h2>${esc(c.name||"Новый клиент")}</h2><div class="meta">${esc(prodLine(c))} · ${esc(c.mop||"менеджер не указан")}</div></div>
+  <div class="track">${STAGES.map((x,j)=>`<span class="${j<s.stage?"past":j===s.stage?"cur":""}">${x}</span>`).join("")}</div>
+  <div class="tiles"><div class="tile"><small>Проджект взял</small><b>${c.meet?short(pd(c.meet)):"—"}</b></div><div class="tile"><small>Дней в работе</small><b>${s.inWork??"—"}</b></div>
+   <div class="tile"><small>Ближайший срок</small><b>${s.near?short(s.near):"—"}</b>${s.nearDep?`<small>${esc(s.nearDep.toLowerCase())}</small>`:""}</div>
+   <div class="tile"><small>Статус</small><b class="sm" style="${stCls}">${esc(stTxt)}</b></div></div>
+  <div class="grid"><div style="display:flex;flex-direction:column;gap:12px">
+   <div class="pn"><h3>Отделы</h3>${gantt(c,s)}</div>
+   <div class="pn"><h3>Чего ждём и от кого</h3><div class="f2"><label>От кого<select data-f="from">${opt(FROM,c.from)}</select></label><label>Кто ждёт<select data-f="waitBy">${opt(WBY,c.waitBy||"")}</select></label></div><div class="nadd"><input id="waitIn" placeholder="Новая ждулка: чего ждём…"><button class="btn" id="addWait">Добавить</button></div>
+    ${wnorm(c).map((x,i)=>({x,i})).reverse().map(({x,i})=>`<div class="note${x.done?" dn":""}"><small>${esc(x.d||"раньше")}${x.from?" · от: "+esc(x.from):""}${x.done?" · получено "+esc(x.done):""}</small>${esc(x.t)}${x.done?"":`<button class="wd" data-wd="${i}">получено</button>`}</div>`).join("")||'<div class="meta">Пока ничего не ждём</div>'}</div>
+   <div class="pn"><h3>Заметки</h3><div class="nadd"><input id="noteIn" placeholder="Написать заметку…"><button class="btn" id="addNote">Добавить</button></div>
+    ${notes.map(n=>`<div class="note"><small>${esc(n.d)}</small>${esc(n.t)}</div>`).join("")||'<div class="meta">Пока нет заметок</div>'}
+    <label>Что важно помнить (столбец в таблице)<textarea data-f="note">${esc(c.note||"")}</textarea></label></div>
+  </div><div style="display:flex;flex-direction:column;gap:12px">
+   <div class="pn"><h3>Ссылки</h3>${okUrl(c.pyrus)?`<a class="btn pri" style="text-align:center;text-decoration:none" href="${esc(c.pyrus)}">Открыть в Pyrus</a>`:""}${okUrl(c.chatUrl)?`<a class="btn" style="text-align:center;text-decoration:none" href="${esc(c.chatUrl)}">Чат с клиентом</a>`:""}${inp(c,"pyrus","Pyrus","url")}${inp(c,"chatUrl","Чат с клиентом","url")}</div>
+   <div class="pn"><h3>Старт</h3><label class="chk"><input type="checkbox" data-f="paid"${c.paid?" checked":""}>Оплачено и договор подписан</label>${inp(c,"meet","Проджект взял","date")}
+    <label class="chk"><input type="checkbox" data-f="chat"${c.chat?" checked":""}>Создан чат и привет. письмо</label>
+    ${DEPTS.map(([,n,h])=>`<label>Передача: ${n.toLowerCase()}<select data-f="${h}">${opt(HAND,c[h])}</select></label>`).join("")}</div>
+   <div class="pn"><h3>Передача в ТП</h3>${inp(c,"tp","Дата передачи в ТП","date")}<div class="meta">После передачи работа проджекта по клиенту завершена.</div></div>
+
+
+
+
+   <div class="pn"><h3>Из заявки Pyrus</h3>${c.py&&(c.py.rows||[]).length?`<div class="pyg">${c.py.rows.filter(r=>!PYHIDE.includes(r[0])).map(r=>`<span class="meta">${esc(r[0])}</span><span class="pyv">${esc(r[1])}</span>`).join("")}</div><div class="meta">Обновлено ${esc(c.py.at||"")}. Только чтение, правки делаются в Pyrus.</div>`:'<div class="meta">Данные из Pyrus ещё не подтянуты.</div>'}</div>
+   ${c.name?"":`<div class="pn"><h3>Клиент</h3>${inp(c,"name","Клиент / точка")}${inp(c,"product","Продукт")}<div class="f2">${inp(c,"mop","Менеджер")}${inp(c,"net","Сеть")}</div><label>Тип клиента<select data-f="type">${opt(["новый","действующий","допродажа"],c.type)}</select></label></div>`}
+   <div class="pn"><h3>История</h3><ul class="log">${(c.log||[]).slice().reverse().map(l=>`<li>${esc(l)}</li>`).join("")}</ul></div>
+   ${confirmDel?`<div class="confirm">Удалить клиента без возможности вернуть?<button class="btn bad" id="delYes">Удалить</button><button class="btn" id="delNo">Отмена</button></div>`:`<button class="btn bad" id="del" style="align-self:flex-start">Удалить клиента</button>`}
+  </div></div></div>`;
+  if(RO)$("page").querySelectorAll("input,select,textarea").forEach(e=>e.disabled=true);
+}
+function openPage(id){open=id;confirmDel=false;$("listUI").hidden=true;$("page").hidden=false;page();scrollTo(0,0)}
+function closePage(){open=null;confirmDel=false;$("page").hidden=true;$("listUI").hidden=false;render()}
+const LABEL={paid:"оплата и договор",meet:"встреча",chat:"чат и письмо",toImpl:"передача во внедрение",toBuy:"передача в закупки",toDesign:"передача в дизайн",impl:"внедрение",buy:"закупки",design:"дизайн",closed:"закрыто",tp:"передан в ТП",implD:"срок внедрения",buyD:"срок закупок",designD:"срок дизайна",from:"ждём от",waitBy:"кто ждёт"};
+const pending={};
+async function save(id,k,v,extra){
+  const c=clients.find(x=>x.id===id);if(!c||!col)return;
+  const DK={toImpl:"impl",toBuy:"buy",toDesign:"design"}[k];if(DK){extra={...(extra||{})};if(v==="не нужно")extra[DK]="не нужно";else if(c[DK]==="не нужно")extra[DK]=""}
+  const patch={[k]:v,last:TODAY,...(extra||{})};
+  if(LABEL[k]){const val=typeof v==="boolean"?(v?"✓":"снято"):(/D$|^meet$|^tp$/.test(k)?ru(v):v)||"очищено";patch.log=[...(c.log||[]),`${new Date().toLocaleDateString("ru-RU")}: ${LABEL[k]} — ${val}`].slice(-60)}
+  try{await col.doc(id).update(patch);setStatus("Сохранено")}catch(e){setStatus("Не сохранилось, попробуй ещё раз.",true)}
+}
+const isText=el=>el.tagName==="TEXTAREA"||/^(text|url)$/.test(el.type);
+document.addEventListener("change",e=>{const el=e.target;
+  if(el.id==="net"){net=el.value;render();return}if(el.id==="mopF"){mopF=el.value;render();return}if(el.id==="blkF"){blkF=el.checked;render();return}
+  const f=el.closest("[data-f]");if(!f||!open)return;const k=f.dataset.f;clearTimeout(pending[k]);save(open,k,f.type==="checkbox"?f.checked:f.value)});
+document.addEventListener("input",e=>{const el=e.target;if(el.id==="q"){q=el.value;render();return}
+  const f=el.closest("[data-f]");if(!f||!open||!isText(f))return;const k=f.dataset.f,id=open;clearTimeout(pending[k]);pending[k]=setTimeout(()=>save(id,k,f.value),900)});
+const wnorm=c=>(c.waits&&c.waits.length)?c.waits.map(x=>({...x})):(c.wait?[{d:"",t:c.wait,from:c.from||""}]:[]);
+const wopen=a=>a.filter(x=>!x.done).map(x=>x.t).join("; ");
+async function addWait(){const i=$("waitIn"),t=i&&i.value.trim();if(!t||!open)return;const c=clients.find(x=>x.id===open);const D=new Date().toLocaleDateString("ru-RU");
+  const a=[...wnorm(c),{d:D,t,from:c.from||""}].slice(-50);i.value="";i.blur();await save(open,"wait",wopen(a),{waits:a,log:[...(c.log||[]),`${D}: ждём — ${t}`].slice(-60)})}
+async function doneWait(n){const c=clients.find(x=>x.id===open);if(!c)return;const a=wnorm(c);if(!a[n])return;const D=new Date().toLocaleDateString("ru-RU");a[n].done=D;
+  await save(open,"wait",wopen(a),{waits:a,log:[...(c.log||[]),`${D}: получено — ${a[n].t}`].slice(-60)})}
+async function addNote(){const i=$("noteIn"),t=i&&i.value.trim();if(!t||!open)return;const c=clients.find(x=>x.id===open);
+  const notes=[...(c.notes||[]),{d:new Date().toLocaleDateString("ru-RU"),t}].slice(-100);i.value="";i.blur();await save(open,"notes",notes)}
+document.addEventListener("keydown",e=>{if(e.target.id==="noteIn"&&e.key==="Enter"){e.preventDefault();addNote()}else if(e.target.id==="waitIn"&&e.key==="Enter"){e.preventDefault();addWait()}else if(e.key==="Escape"&&open)closePage()});
+document.addEventListener("click",async e=>{
+  const th=e.target.closest("[data-th]");if(th){setTheme(th.dataset.th);return}
+  const v=e.target.closest("[data-v]");if(v){view=v.dataset.v;render();return}
+  const l=e.target.closest("[data-l]");if(l){layout=l.dataset.l;render();return}
+  const o=e.target.closest("[data-open]");if(o){openPage(o.dataset.open);return}
+  const id=e.target.id;
+  if(id==="close")closePage();
+  if(id==="addNote")addNote();
+  if(id==="addWait")addWait();
+  const wd=e.target.closest("[data-wd]");if(wd&&open){doneWait(+wd.dataset.wd);return}
+  if(id==="tpqAdd"&&open){const t=$("tpqIn").value.trim();if(!t){$("tpqIn").focus();return}const av=$("tpqAt").value;const at=(av?new Date(av):new Date()).toISOString();const c=clients.find(x=>x.id===open);
+    $("tpqIn").blur();await save(open,"tpq",{t,at},{log:[...(c.log||[]),`${new Date().toLocaleDateString("ru-RU")}: вопрос в ТП — ${t}`].slice(-60)})}
+  if(id==="tpqDone"&&open){const c=clients.find(x=>x.id===open);if(!c||!c.tpq)return;const w=wtxt(wh(c.tpq.at));
+    await save(open,"tpq",null,{tpqs:[...(c.tpqs||[]),{t:c.tpq.t,at:c.tpq.at,end:new Date().toISOString(),w}].slice(-50),log:[...(c.log||[]),`${new Date().toLocaleDateString("ru-RU")}: ТП ответила, ждали ${w}`].slice(-60)})}
+  if(id==="del"){confirmDel=true;page()}
+  if(id==="delNo"){confirmDel=false;page()}
+  if(id==="delYes"&&open){const d=open;closePage();try{await col.doc(d).delete();setStatus("Клиент удалён")}catch(err){setStatus("Не удалось удалить.",true)}}
+  if(id==="add"){if(!col){setStatus("База недоступна в этом окне.",true);return}
+    const ref=col.doc();try{await ref.set({name:"",product:"",mop:"",net:"",type:"новый",paid:false,meet:"",chat:false,toImpl:"",toBuy:"",toDesign:"",impl:"",implD:"",buy:"",buyD:"",design:"",designD:"",wait:"",from:"",waitBy:"",note:"",notes:[],tp:"",chatUrl:"",pyrus:"",closed:false,last:TODAY,created:TODAY,ord:Date.now(),log:[`${new Date().toLocaleDateString("ru-RU")}: клиент заведён`]});openPage(ref.id)}catch(err){setStatus("Не удалось создать клиента.",true)}}
+  if(id==="export")copyRows();
+  if(id==="copyClose")$("copyArea").hidden=true;
+});
+async function copyRows(){
+  const rows=clients.filter(c=>!fin(c)).map(c=>{const s=calc(c);return [c.name,c.product,c.mop,c.type,c.paid?"✓":"",ru(c.meet),c.chat?"✓":"",c.toImpl,c.toBuy,c.toDesign,c.impl,ru(c.implD),c.buy,ru(c.buyD),c.design,ru(c.designD),s.near?s.near.toLocaleDateString("ru-RU"):"",s.late?"да":"",s.progress+"%",ru(c.tp),(c.from?"от: "+c.from+". ":"")+(c.wait||""),ru(c.last),s.quiet??"",c.chatUrl,c.pyrus,c.note]});
+  const tsv=rows.map(r=>r.map(v=>String(v??"").replace(/[\t\n]+/g," ")).join("\t")).join("\n");
+  if(open)closePage();const box=$("copyArea");
+  try{await navigator.clipboard.writeText(tsv);setStatus("Скопировано "+rows.length+" строк. Вставь в лист «Текущие» в ячейку A3.");box.hidden=true}
+  catch(e){box.hidden=false;box.innerHTML='<p class="meta">Выдели всё в поле, скопируй и вставь в лист «Текущие» в ячейку A3.</p><textarea class="copybox" readonly></textarea><button class="btn" id="copyClose">Скрыть</button>';const t=box.querySelector("textarea");t.value=tsv;t.select()}
+}
+render();
+const SB=supabase.createClient("https://qnmofboadautvqlgulye.supabase.co","sb_publishable_xFpDtWFMPnJVTtWfGQBc1Q_toYKu2J5");
+let refresh=()=>{};
+const sortC=()=>clients.sort((a,b)=>(a.ord||0)-(b.ord||0));
+const upsertLocal=(id,data)=>{const k=clients.findIndex(x=>x.id===id);const c={id,...data};if(k>=0)clients[k]=c;else clients.push(c);sortC()};
+col={doc:id=>{id=id||("c"+Date.now().toString(36)+Math.random().toString(36).slice(2,7));return {id,
+  update:async p=>{const {error}=await SB.rpc("patch_client",{cid:id,patch:p});if(error)throw error;const c=clients.find(x=>x.id===id);if(c){Object.assign(c,p);refresh()}},
+  delete:async()=>{const {error}=await SB.from("clients").delete().eq("id",id);if(error)throw error;clients=clients.filter(x=>x.id!==id);refresh()},
+  set:async d=>{const {error}=await SB.from("clients").insert({id,data:d});if(error)throw error;upsertLocal(id,d);refresh()}}}};
+let dirty=false;const edF=a=>a&&a.closest&&a.closest("#page")&&(a.tagName==="TEXTAREA"||/^(text|url|date)$/.test(a.type||""));
+const rerPage=()=>{const a=document.activeElement,ed=edF(a),okD=ed&&a.type==="date"&&/^(19|20)\d\d-/.test(a.value);if(ed&&!okD){dirty=true;return}const k=okD&&a.dataset.f;dirty=false;page();if(k){const n=document.querySelector(`#page [data-f="${k}"]`);if(n)n.focus()}};
+document.addEventListener("focusout",()=>setTimeout(()=>{if(dirty&&open&&!edF(document.activeElement)){dirty=false;page()}},60));
+refresh=()=>{if(open)rerPage();else render()};
+let chan=null;
+async function start(session){
+  $("login").hidden=true;
+  const {data:role}=await SB.rpc("my_role");
+  RO=role!=="editor";document.body.classList.toggle("ro",RO);
+  $("who").textContent=session.user.email+(role?(RO?" · просмотр":" · работа"):" · нет доступа");
+  if(!role){setStatus("У этой почты нет доступа к доске. Напиши Полине.",true);clients=[];render();return}
+  setStatus("Загружаю…");
+  const all=[];for(let f=0;;f+=1000){const {data,error}=await SB.from("clients").select("id,data").range(f,f+999);if(error){setStatus("Не получилось загрузить клиентов, обнови страницу.",true);return}all.push(...data);if(data.length<1000)break}
+  clients=all.map(r=>({id:r.id,...r.data}));sortC();refresh();
+  setStatus(clients.length?(RO?"Режим просмотра":"Все изменения сохраняются сами"):"Клиентов пока нет, нажми «+ Клиент».");
+  if(chan)SB.removeChannel(chan);
+  chan=SB.channel("clients").on("postgres_changes",{event:"*",schema:"public",table:"clients"},p=>{
+    if(p.eventType==="DELETE"){clients=clients.filter(x=>x.id!==p.old.id)}else upsertLocal(p.new.id,p.new.data);refresh()}).subscribe();
+}
+function showLogin(){if(chan){SB.removeChannel(chan);chan=null}clients=[];open=null;$("page").hidden=true;$("listUI").hidden=false;render();$("login").hidden=false;$("lEmail").focus()}
+$("loginF").addEventListener("submit",async e=>{e.preventDefault();$("lErr").textContent="";
+  const {data,error}=await SB.auth.signInWithPassword({email:$("lEmail").value.trim(),password:$("lPass").value});
+  if(error){$("lErr").textContent="Почта или пароль не подошли.";return}$("lPass").value="";start(data.session)});
+$("logout").addEventListener("click",async()=>{await SB.auth.signOut();showLogin()});
+(async()=>{const {data:{session}}=await SB.auth.getSession();if(session)start(session);else showLogin()})();
+}
+</script>
+</body></html>
