@@ -320,38 +320,35 @@ function todayHtml(){const T=todos();
     return `<div class="pn" style="margin-bottom:10px"><h3>${t} <span class="pill">${L.length}</span></h3>${L.map(x=>`<div class="drow" style="border-top:1px solid var(--line);padding-top:6px"><button class="btn" data-open="${esc(x.c.id)}" style="text-align:left;flex:1"><b>${esc(x.c.name)}</b><div class="meta">${esc(x.why)}</div></button>${x.g===3?`<button class="btn" data-pinged="${esc(x.c.id)}">Пинганула</button>`:""}<button class="btn" data-snz="${esc(x.c.id)}|${x.key}">Сделано на сегодня</button></div>`).join("")}</div>`}).join("")||'<div class="pn">На сегодня всё чисто.</div>')}
 /* first message */
 function letter(c){const r=l=>pyv(c,l);const eq=r("Оборудование"),g=r("Позиций для генерации"),lic=r("Лицензия"),adr=r("Адрес точки");
-  return `Добрый день, [имя]! Меня зовут ${ME||"[имя проджекта]"}, я ваш проджект в INNO. С сегодняшнего дня веду ваш проект до запуска: все вопросы по срокам и ходу работ — ко мне.
+  const nm=(ME||"").split(/\s+/)[0]||"[имя]",tag=/полин/i.test(ME)?"@polinachgnv":"[ваш тег]";
+  const gen=g&&g!=="0"?`Генерации фото блюд: ${g} позиций, входят в пакет, их делает команда дизайна.`:`Генерации фото блюд, анимации, заставки — в пакет не входит. Если захотите позднее, пришлем примеры и подготовим расчёт.`;
+  return `Добрый день, партнеры! Меня зовут ${nm}.
+С сегодняшнего дня веду ваш проект до запуска: все вопросы по срокам и ходу работ — ко мне.
 
-Ниже фиксирую, о чём мы договорились на встрече. Если что-то не так, напишите, пожалуйста, поправим.
+Ниже фиксирую всю информацию по вашему проекту. Если что-то не так, напишите, пожалуйста, поправим.
 
-Что вы приобрели
-— ${c.product||prodLine(c)||"[продукт]"}
-— Точки: ${adr||"[адрес]"}
-— Оборудование: ${eq&&!/^(нет|пока нет)$/i.test(eq)?eq:"[что, модель, количество]"}
-— Лицензия: ${lic||"[тип, срок]"}
-— Оформление меню: ${g&&g!=="0"?g+" позиций":"[N позиций / не входит]"}
+1⃣Что вы приобрели 
+— Точка подключения: ${adr||"[адрес]"}
+— Оборудование: ${eq&&!/^(нет|пока нет)$/i.test(eq)?eq:"[оборудование]"}
+— Лицензия: ${lic?lic+", [срок, продление]":"[срок, продление]"}
+— Внедрение: 1 шт.
 
-О чём ещё договорились
-— [Особые договорённости]
+2⃣Что важно помнить
+— Монтаж оборудования на точке производится силами клиента.
+— Оформление меню. Позиции, цены, описания и фото берутся из вашей iiko. Загрузка и обновление происходит силами клиента, отдельно в INNO меню не создается. ${gen}
 
-Что на вашей стороне
-— Монтаж оборудования на точке
-— Доступы к iiko
-— Фискальный регистратор через вашего дилера iiko
-— Банковский терминал через ваш банк
+3⃣По вопросам можете тегать ботов:
+— Ход проекта, сроки, любые вопросы - проджект ${tag}
+— Настройка и подключение - команда внедрения, @Inno_Support_bot
+— Счета и документы - отдел финансового учета и контроля @uchet_team
+— После запуска: технические вопросы и сбои - техническая поддержка, @inno_assist_bot
+Бот только передаёт сообщения, отвечать вам будут люди из команды😊
 
-Пошаговый план запуска — в дорожной карте во вложении. По каждому этапу там отмечено, что делаете вы, а что мы.
+4⃣Что дальше 
+Технический план запуска — в дорожной карте во вложении. По каждому этапу отмечено, что необходимо прислать для начала работы. Посмотрите, пожалуйста, дорожную карту и начните готовить пункты со своей стороны. Присылать информацию можно прямо в этот чат. Ответственный специалист из технической поддержки в ближайшее время так же направит сообщение, что сделать в первую очередь.
 
-Кто за что отвечает
-— Ход проекта, сроки, любые вопросы — ${ME||"[имя проджекта]"}
-— Настройка и подключение — команда внедрения, @Inno_Support_bot
-— Оборудование и доставка — снабжение
-— Оформление меню — команда дизайна, @inno_design_bot. Два круга правок входят в пакет, изменения после сдачи оплачиваются отдельно
-— Счета и документы — отдел финансового учета и контроля
-— После запуска: технические вопросы и сбои — техническая поддержка, @inno_assist_bot
+Мы на связи: ПН-ПТ с 10:00 по 19:00 мск.`}
 
-Что дальше
-Посмотрите, пожалуйста, дорожную карту и начните готовить пункты со своей стороны, особенно доступы к iiko: на них обычно уходит больше всего времени. По срокам каждого этапа буду держать вас в курсе здесь.`}
 /* client page */
 const opt=(list,v)=>list.map(x=>`<option value="${esc(x)}"${x===(v||"")?" selected":""}>${esc(x||"—")}</option>`).join("");
 const inp=(c,k,l,t="text")=>`<label>${l}<input data-f="${k}" type="${t}" value="${esc(c[k]||"")}"></label>`;
@@ -448,7 +445,7 @@ document.addEventListener("click",async e=>{
   const pg=e.target.closest("[data-pinged]");if(pg){await col.doc(pg.dataset.pinged).update({ping:TODAY});return}
   const sz=e.target.closest("[data-snz]");if(sz){const [cid,key]=sz.dataset.snz.split("|");const c=clients.find(x=>x.id===cid);await col.doc(cid).update({snz:{...((c&&c.snz)||{}),[key]:TODAY}});return}
   if(id==="pingedNow"&&open){await save(open,"ping",TODAY);return}
-  if(id==="copyLetter"&&open){const c=clients.find(x=>x.id===open);const t=letter(c);try{await navigator.clipboard.writeText(t);$("letterMsg").textContent="Скопировано. Замени [имя] и то, что в скобках, и приложи дорожную карту."}catch(err){$("letterMsg").innerHTML='<textarea class="copybox" readonly></textarea>';const ta=$("letterMsg").querySelector("textarea");ta.value=t;ta.select()}return}
+  if(id==="copyLetter"&&open){const c=clients.find(x=>x.id===open);const t=letter(c);try{await navigator.clipboard.writeText(t);$("letterMsg").textContent="Скопировано. Проверь то, что в [скобках], и приложи дорожную карту."}catch(err){$("letterMsg").innerHTML='<textarea class="copybox" readonly></textarea>';const ta=$("letterMsg").querySelector("textarea");ta.value=t;ta.select()}return}
   if(id==="del"){confirmDel=true;page()}
   if(id==="delNo"){confirmDel=false;page()}
   if(id==="delYes"&&open){const d=open;closePage();try{await col.doc(d).delete();setStatus("Клиент удалён")}catch(err){setStatus("Не удалось удалить.",true)}}
