@@ -190,7 +190,7 @@ const DST=["передано","в работе","блокер","выполнен
 const dst=k=>k==="buy"?DSTB:DST;
 const HAND=["","✓","ждём заявку от КО","не нужно"],FROM=["","клиент","МОП","внедрение","закупки","дизайн","тех","проджект"],WBY=["","проджект","внедрение","закупки","дизайн"];
 const waitBy=c=>{if(c.waitBy)return c.waitBy;if(calc(c).stage===0)return "проджект";const s=calc(c),M={impl:"внедрение",buy:"закупки",design:"дизайн"};const k=["impl","buy","design"].find(k=>s.dep[k].need&&s.dep[k].st==="блокер")||["impl","buy","design"].find(k=>s.dep[k].need&&s.dep[k].st==="в работе");return k?M[k]:""};
-let RO=true,db=null,col=null,clients=[],view="proj",layout="board",open=null,confirmDel=false,net="",q="",mopF="",blkF=false;
+let ME="",RO=true,db=null,col=null,clients=[],view="proj",layout="board",open=null,confirmDel=false,net="",q="",mopF="",blkF=false;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -309,7 +309,7 @@ function page(){
   const c=clients.find(x=>x.id===open);if(!c){closePage();return}
   const s=calc(c),stTxt=fin(c)?"передан в ТП":s.blk.length?"блокер: "+s.blk.join(", ").toLowerCase():s.late?"просрочка":s.near?"осталось "+days(Math.max(0,dd(s.near,today))):s.stage===0?"старт не закрыт":"в работе";
   const stCls=fin(c)?"color:var(--ok)":s.blk.length||s.late?"color:var(--bad)":"color:var(--ok)";
-  const notes=(c.notes||[]).slice().reverse();
+  const nl=(c.notes||[]).slice();if(c.note&&!nl.some(n=>n.t===c.note))nl.unshift({d:"из таблицы",t:c.note});const notes=nl.reverse();
   $("page").innerHTML=`<div class="wrap" style="max-width:none;gap:12px">
   <button class="btn back" id="close">← К списку</button>
   <div><h2>${esc(c.name||"Новый клиент")}</h2><div class="meta">${esc(prodLine(c))} · ${esc(c.mop||"менеджер не указан")}</div></div>
@@ -320,10 +320,9 @@ function page(){
   <div class="grid"><div style="display:flex;flex-direction:column;gap:12px">
    <div class="pn"><h3>Отделы</h3>${gantt(c,s)}</div>
    <div class="pn"><h3>Чего ждём и от кого</h3><div class="f2"><label>От кого<select data-f="from">${opt(FROM,c.from)}</select></label><label>Кто ждёт<select data-f="waitBy">${opt(WBY,c.waitBy||"")}</select></label></div><div class="nadd"><input id="waitIn" placeholder="Новая ждулка: чего ждём…"><button class="btn" id="addWait">Добавить</button></div>
-    ${wnorm(c).map((x,i)=>({x,i})).reverse().map(({x,i})=>`<div class="note${x.done?" dn":""}"><small>${esc(x.d||"раньше")}${x.from?" · от: "+esc(x.from):""}${x.done?" · получено "+esc(x.done):""}</small>${esc(x.t)}${x.done?"":`<button class="wd" data-wd="${i}">получено</button>`}</div>`).join("")||'<div class="meta">Пока ничего не ждём</div>'}</div>
+    ${wnorm(c).map((x,i)=>({x,i})).reverse().map(({x,i})=>`<div class="note${x.done?" dn":""}"><small>${esc(x.d||"раньше")}${x.by?" · "+esc(x.by):""}${x.from?" · от: "+esc(x.from):""}${x.done?" · получено "+esc(x.done):""}</small>${esc(x.t)}${x.done?"":`<button class="wd" data-wd="${i}">получено</button>`}</div>`).join("")||'<div class="meta">Пока ничего не ждём</div>'}</div>
    <div class="pn"><h3>Заметки</h3><div class="nadd"><input id="noteIn" placeholder="Написать заметку…"><button class="btn" id="addNote">Добавить</button></div>
-    ${notes.map(n=>`<div class="note"><small>${esc(n.d)}</small>${esc(n.t)}</div>`).join("")||'<div class="meta">Пока нет заметок</div>'}
-    <label>Что важно помнить (столбец в таблице)<textarea data-f="note">${esc(c.note||"")}</textarea></label></div>
+    ${notes.map(n=>`<div class="note"><small>${esc(n.d)}${n.by?" · "+esc(n.by):""}</small>${esc(n.t)}</div>`).join("")||'<div class="meta">Пока нет заметок</div>'}</div>
   </div><div style="display:flex;flex-direction:column;gap:12px">
    <div class="pn"><h3>Ссылки</h3>${okUrl(c.pyrus)?`<a class="btn pri" style="text-align:center;text-decoration:none" href="${esc(c.pyrus)}">Открыть в Pyrus</a>`:""}${okUrl(c.chatUrl)?`<a class="btn" style="text-align:center;text-decoration:none" href="${esc(c.chatUrl)}">Чат с клиентом</a>`:""}${inp(c,"pyrus","Pyrus","url")}${inp(c,"chatUrl","Чат с клиентом","url")}</div>
    <div class="pn"><h3>Старт</h3><label class="chk"><input type="checkbox" data-f="paid"${c.paid?" checked":""}>Оплачено и договор подписан</label>${inp(c,"meet","Проджект взял","date")}
@@ -361,11 +360,11 @@ document.addEventListener("input",e=>{const el=e.target;if(el.id==="q"){q=el.val
 const wnorm=c=>(c.waits&&c.waits.length)?c.waits.map(x=>({...x})):(c.wait?[{d:"",t:c.wait,from:c.from||""}]:[]);
 const wopen=a=>a.filter(x=>!x.done).map(x=>x.t).join("; ");
 async function addWait(){const i=$("waitIn"),t=i&&i.value.trim();if(!t||!open)return;const c=clients.find(x=>x.id===open);const D=new Date().toLocaleDateString("ru-RU");
-  const a=[...wnorm(c),{d:D,t,from:c.from||""}].slice(-50);i.value="";i.blur();await save(open,"wait",wopen(a),{waits:a,log:[...(c.log||[]),`${D}: ждём — ${t}`].slice(-60)})}
+  const a=[...wnorm(c),{d:D,t,from:c.from||"",by:ME}].slice(-50);i.value="";i.blur();await save(open,"wait",wopen(a),{waits:a,log:[...(c.log||[]),`${D}: ждём — ${t}`].slice(-60)})}
 async function doneWait(n){const c=clients.find(x=>x.id===open);if(!c)return;const a=wnorm(c);if(!a[n])return;const D=new Date().toLocaleDateString("ru-RU");a[n].done=D;
   await save(open,"wait",wopen(a),{waits:a,log:[...(c.log||[]),`${D}: получено — ${a[n].t}`].slice(-60)})}
 async function addNote(){const i=$("noteIn"),t=i&&i.value.trim();if(!t||!open)return;const c=clients.find(x=>x.id===open);
-  const notes=[...(c.notes||[]),{d:new Date().toLocaleDateString("ru-RU"),t}].slice(-100);i.value="";i.blur();await save(open,"notes",notes)}
+  const notes=[...(c.notes||[]),{d:new Date().toLocaleDateString("ru-RU"),t,by:ME}].slice(-100);i.value="";i.blur();await save(open,"notes",notes)}
 document.addEventListener("keydown",e=>{if(e.target.id==="noteIn"&&e.key==="Enter"){e.preventDefault();addNote()}else if(e.target.id==="waitIn"&&e.key==="Enter"){e.preventDefault();addWait()}else if(e.key==="Escape"&&open)closePage()});
 document.addEventListener("click",async e=>{
   const th=e.target.closest("[data-th]");if(th){setTheme(th.dataset.th);return}
@@ -412,7 +411,7 @@ refresh=()=>{if(open)rerPage();else render()};
 let chan=null;
 async function start(session){
   $("login").hidden=true;
-  const {data:role}=await SB.rpc("my_role");
+  const {data:role}=await SB.rpc("my_role");{const {data:m}=await SB.from("members").select("name,email").eq("user_id",session.user.id).maybeSingle();ME=(m&&(m.name||m.email))||session.user.email}
   RO=role!=="editor";document.body.classList.toggle("ro",RO);
   $("who").textContent=session.user.email+(role?(RO?" · просмотр":" · работа"):" · нет доступа");
   if(!role){setStatus("У этой почты нет доступа к доске. Напиши Полине.",true);clients=[];render();return}
