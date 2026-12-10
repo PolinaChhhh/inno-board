@@ -170,6 +170,7 @@ body.ro #add,body.ro #del,body.ro #closeC,body.ro #reopen,body.ro #whyIn,body.ro
         <input class="search" id="q" placeholder="Поиск клиента…" style="width:200px">
         <select class="sel" id="mopF"></select>
         <label class="chk" style="font-size:13px"><input type="checkbox" id="blkF">Только блокеры</label>
+        <label class="chk" style="font-size:13px" id="clsBox"><input type="checkbox" id="clsF">Показать отказы</label>
         <span id="layoutBox" class="seg"><button data-l="board">Доска</button><button data-l="table">Таблица</button></span>
       </div>
       <span class="status" id="status">Загружаю…</span>
@@ -190,7 +191,7 @@ const DST=["передано","в работе","блокер","выполнен
 const dst=k=>k==="buy"?DSTB:DST;
 const HAND=["","✓","ждём заявку от КО","не нужно"],FROM=["","клиент","МОП","внедрение","закупки","дизайн","тех","проджект"],WBY=["","проджект","внедрение","закупки","дизайн"];
 const waitBy=c=>{if(c.waitBy)return c.waitBy;if(calc(c).stage===0)return "проджект";const s=calc(c),M={impl:"внедрение",buy:"закупки",design:"дизайн"};const k=["impl","buy","design"].find(k=>s.dep[k].need&&s.dep[k].st==="блокер")||["impl","buy","design"].find(k=>s.dep[k].need&&s.dep[k].st==="в работе");return k?M[k]:""};
-let ME="",RO=true,db=null,col=null,clients=[],view="proj",layout="board",open=null,confirmDel=false,net="",q="",mopF="",blkF=false;
+let showClosed=false,ME="",RO=true,db=null,col=null,clients=[],view="proj",layout="board",open=null,confirmDel=false,net="",q="",mopF="",blkF=false;
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const iso=d=>d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
@@ -271,7 +272,7 @@ function renderControls(){
   $("net").innerHTML=`<option value="">Все точки</option>`+nets.map(n=>`<option${n===net?" selected":""}>${esc(n)}</option>`).join("");
   const mops=[...new Set(clients.map(c=>c.mop).filter(Boolean))].sort();
   $("mopF").innerHTML=`<option value="">Все менеджеры</option>`+mops.map(n=>`<option${n===mopF?" selected":""}>${esc(n)}</option>`).join("");
-  $("layoutBox").hidden=view!=="proj";
+  $("layoutBox").hidden=view!=="proj";$("clsBox").hidden=view!=="proj";
   document.querySelectorAll("[data-l]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.l===layout));
 }
 function table(list){
@@ -282,7 +283,7 @@ function table(list){
 function render(){
   renderControls();$("vdesc").textContent=VDESC[view]||"";
   const L=filtered(),act=L.filter(c=>!fin(c)),m=$("main");
-  if(view==="proj")m.innerHTML=layout==="table"?table(L):cols(STAGES.map((t,j)=>colHtml(t,L.filter(c=>calc(c).stage===j),"proj")));
+  if(view==="proj")m.innerHTML=layout==="table"?table(L.filter(c=>showClosed||!c.closed)):cols(STAGES.slice(0,showClosed?4:3).map((t,j)=>colHtml(t,L.filter(c=>calc(c).stage===j),"proj")));
   else if(view==="ping"){const P=act.filter(c=>c.from==="клиент"),g=w=>P.filter(c=>waitBy(c)===w);
     m.innerHTML=cols([colHtml("Ждёт проджект",g("проджект"),"ping"),colHtml("Ждёт внедрение",g("внедрение"),"ping"),colHtml("Ждут закупки",g("закупки"),"ping"),colHtml("Ждёт дизайн",g("дизайн"),"ping"),colHtml("Не указано, кто ждёт",g(""),"ping")])}
   else if(view==="mop"){const mops=[...new Set(act.map(c=>c.mop||"без менеджера"))].sort();
@@ -354,7 +355,7 @@ async function save(id,k,v,extra){
 }
 const isText=el=>el.tagName==="TEXTAREA"||/^(text|url)$/.test(el.type);
 document.addEventListener("change",e=>{const el=e.target;
-  if(el.id==="net"){net=el.value;render();return}if(el.id==="mopF"){mopF=el.value;render();return}if(el.id==="blkF"){blkF=el.checked;render();return}
+  if(el.id==="net"){net=el.value;render();return}if(el.id==="mopF"){mopF=el.value;render();return}if(el.id==="blkF"){blkF=el.checked;render();return}if(el.id==="clsF"){showClosed=el.checked;render();return}
   const f=el.closest("[data-f]");if(!f||!open)return;const k=f.dataset.f;clearTimeout(pending[k]);save(open,k,f.type==="checkbox"?f.checked:f.value)});
 document.addEventListener("input",e=>{const el=e.target;if(el.id==="q"){q=el.value;render();return}
   const f=el.closest("[data-f]");if(!f||!open||!isText(f))return;const k=f.dataset.f,id=open;clearTimeout(pending[k]);pending[k]=setTimeout(()=>save(id,k,f.value),900)});
