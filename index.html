@@ -143,7 +143,7 @@ a{color:var(--acc-ink);font-weight:600}
 #login form{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:24px;width:min(360px,100%);display:flex;flex-direction:column;gap:12px}
 #login .err{color:var(--bad);font-size:13px;min-height:18px}
 .who{font-size:12px;color:var(--muted)}
-body.ro #add,body.ro #del,body.ro .nadd,body.ro .wd{display:none!important}
+body.ro #add,body.ro #del,body.ro #closeC,body.ro #reopen,body.ro #whyIn,body.ro .nadd,body.ro .wd{display:none!important}
 </style>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head><body class="ro">
 <div id="login" hidden><form id="loginF"><h2>Доска клиентов</h2><div class="meta">Вход для сотрудников INNO</div>
@@ -182,7 +182,7 @@ body.ro #add,body.ro #del,body.ro .nadd,body.ro .wd{display:none!important}
 </div>
 <script>
 {
-const STAGES=["Старт","Отделы","Передан в ТП"];
+const STAGES=["Старт","Отделы","Передан в ТП","Отказ / возврат"];
 const fin=c=>!!(c.tp||c.closed);
 const VDESC={proj:"Все клиенты по стадиям: старт (оплата, встреча, чат, передачи в отделы) → работа отделов → передан в ТП. Переключатель «Таблица» показывает то же списком.",ping:"Клиенты, от которых мы ждём ответа. Колонки показывают, какой отдел стоит из-за клиента. Это список, кого пинговать.",mop:"Что висит на менеджерах продаж: оплата, договор и передачи в отделы. Своя колонка на каждого менеджера.",buy:"Закупки и доставка оборудования по статусам: передано, в работе, блокер, в доставке клиенту, выполнено.",impl:"Техническое внедрение по статусам: передано, в работе, блокер, выполнено. Красная рамка — блокер внедрения.",design:"Дизайн (заставки, баннеры, генерации) по статусам: передано, в работе, блокер, выполнено.",tp:"Финиш: кого пора передавать в ТП и кто уже передан на поддержку."};const VIEWS=[["proj","Все точки"],["ping","Клиенты"],["mop","МОП"],["buy","Закупки"],["impl","Внедрение"],["design","Дизайн"],["tp","ТП"]];
 const DEPTS=[["impl","Внедрение","toImpl"],["buy","Закупки / доставки","toBuy"],["design","Дизайн","toDesign"]];
@@ -227,7 +227,7 @@ function calc(c){
   if(!c.paid){miss.push("оплата");mopMiss.push("оплата и договор")}
   if(!c.meet)miss.push("встреча");if(!c.chat)miss.push("чат и письмо");
   DEPTS.forEach(([k,n,h])=>{if(!c[h]){miss.push("передача: "+n.toLowerCase());mopMiss.push("передача: "+n.toLowerCase())}else if(c[h]==="ждём заявку от КО")mopMiss.push("заявка от КО: "+n.toLowerCase())});
-  const stage=fin(c)?2:miss.length?0:1;
+  const stage=c.closed?3:c.tp?2:miss.length?0:1;
   const ds=need.filter(([k])=>dep[k].st!=="выполнено"&&dep[k].date).map(([k,n])=>({d:dep[k].date,n})).sort((a,b)=>a.d-b.d);
   const near=ds[0]||null,last=pd(c.last),start=pd(c.meet)||pd(c.created);
   return {dep,stage,miss,mopMiss,allDone:need.every(([k])=>dep[k].st==="выполнено"),progress:need.length?Math.round(done/need.length*100):0,
@@ -256,7 +256,7 @@ function card(c,mode){
     <div class="name">${esc(c.name||"Без названия")}</div>
     <div class="meta">${esc(prodLine(c))}</div>${body}
     ${c.wait?`<div class="wait">${c.from?`<b>от: ${esc(c.from)}</b> · `:""}${esc(c.wait)}</div>`:""}
-    <div class="drow"><span class="meta">${esc(c.mop)}</span>${fin(c)?'<span class="pill p-ok">в ТП</span>':""}</div>
+    <div class="drow"><span class="meta">${esc(c.mop)}</span>${c.closed?'<span class="pill p-bl">отказ / возврат</span>':fin(c)?'<span class="pill p-ok">в ТП</span>':""}</div>
   </button>`;
 }
 const colHtml=(t,l,mode)=>`<section class="col"><div class="col-h">${esc(t)}<span>${l.length}</span></div>${l.map(c=>card(c,mode)).join("")||'<div class="empty">Пусто</div>'}</section>`;
@@ -287,7 +287,7 @@ function render(){
     m.innerHTML=cols([colHtml("Ждёт проджект",g("проджект"),"ping"),colHtml("Ждёт внедрение",g("внедрение"),"ping"),colHtml("Ждут закупки",g("закупки"),"ping"),colHtml("Ждёт дизайн",g("дизайн"),"ping"),colHtml("Не указано, кто ждёт",g(""),"ping")])}
   else if(view==="mop"){const mops=[...new Set(act.map(c=>c.mop||"без менеджера"))].sort();
     m.innerHTML=cols(mops.map(n=>colHtml(n,act.filter(c=>(c.mop||"без менеджера")===n&&c.from==="МОП"),"mop")))}
-  else if(view==="tp")m.innerHTML=cols([colHtml("Отделы готовы, пора передавать в ТП",act.filter(c=>{const s=calc(c);return s.stage===1&&s.allDone}),"proj"),colHtml("Передан в ТП",L.filter(c=>fin(c)),"proj")]);
+  else if(view==="tp")m.innerHTML=cols([colHtml("Отделы готовы, пора передавать в ТП",act.filter(c=>{const s=calc(c);return s.stage===1&&s.allDone}),"proj"),colHtml("Передан в ТП",L.filter(c=>c.tp&&!c.closed),"proj")]);
   else m.innerHTML=cols(dst(view).map(st=>colHtml(st[0].toUpperCase()+st.slice(1),act.filter(c=>{const d=calc(c).dep[view];return d.need&&(d.hand==="✓"||d.st)&&(d.st||"передано")===st}),view)));
 }
 /* client page */
@@ -307,13 +307,13 @@ function gantt(c,s){
 }
 function page(){
   const c=clients.find(x=>x.id===open);if(!c){closePage();return}
-  const s=calc(c),stTxt=fin(c)?"передан в ТП":s.blk.length?"блокер: "+s.blk.join(", ").toLowerCase():s.late?"просрочка":s.near?"осталось "+days(Math.max(0,dd(s.near,today))):s.stage===0?"старт не закрыт":"в работе";
-  const stCls=fin(c)?"color:var(--ok)":s.blk.length||s.late?"color:var(--bad)":"color:var(--ok)";
+  const s=calc(c),stTxt=c.closed?"отказ / возврат":fin(c)?"передан в ТП":s.blk.length?"блокер: "+s.blk.join(", ").toLowerCase():s.late?"просрочка":s.near?"осталось "+days(Math.max(0,dd(s.near,today))):s.stage===0?"старт не закрыт":"в работе";
+  const stCls=c.closed?"color:var(--bad)":fin(c)?"color:var(--ok)":s.blk.length||s.late?"color:var(--bad)":"color:var(--ok)";
   const nl=(c.notes||[]).slice();if(c.note&&!nl.some(n=>n.t===c.note))nl.unshift({d:"из таблицы",t:c.note});const notes=nl.reverse();
   $("page").innerHTML=`<div class="wrap" style="max-width:none;gap:12px">
   <button class="btn back" id="close">← К списку</button>
   <div><h2>${esc(c.name||"Новый клиент")}</h2><div class="meta">${esc(prodLine(c))} · ${esc(c.mop||"менеджер не указан")}</div></div>
-  <div class="track">${STAGES.map((x,j)=>`<span class="${j<s.stage?"past":j===s.stage?"cur":""}">${x}</span>`).join("")}</div>
+  <div class="track">${STAGES.filter((x,j)=>j<3||c.closed).map((x,j)=>`<span class="${j<s.stage?"past":j===s.stage?"cur":""}">${x}</span>`).join("")}</div>
   <div class="tiles"><div class="tile"><small>Проджект взял</small><b>${c.meet?short(pd(c.meet)):"—"}</b></div><div class="tile"><small>Дней в работе</small><b>${s.inWork??"—"}</b></div>
    <div class="tile"><small>Ближайший срок</small><b>${s.near?short(s.near):"—"}</b>${s.nearDep?`<small>${esc(s.nearDep.toLowerCase())}</small>`:""}</div>
    <div class="tile"><small>Статус</small><b class="sm" style="${stCls}">${esc(stTxt)}</b></div></div>
@@ -329,6 +329,7 @@ function page(){
     <label class="chk"><input type="checkbox" data-f="chat"${c.chat?" checked":""}>Создан чат и привет. письмо</label>
     ${DEPTS.map(([,n,h])=>`<label>Передача: ${n.toLowerCase()}<select data-f="${h}">${opt(HAND,c[h])}</select></label>`).join("")}</div>
    <div class="pn"><h3>Передача в ТП</h3>${inp(c,"tp","Дата передачи в ТП","date")}<div class="meta">После передачи работа проджекта по клиенту завершена.</div></div>
+   <div class="pn"><h3>Отказ / возврат</h3>${c.closed?`<div class="note"><small>${esc(c.closedD||"")}${c.closedBy?" · "+esc(c.closedBy):""}</small>${esc(c.closedWhy||"причина не указана")}</div><button class="btn" id="reopen" style="align-self:flex-start">Вернуть в работу</button>`:`<input id="whyIn" placeholder="Причина: отказ, возврат денег, ушёл к конкуренту…"><button class="btn bad" id="closeC" style="align-self:flex-start">Отказ / возврат</button><div class="meta">Клиент уйдёт в колонку «Отказ / возврат», его можно будет вернуть.</div>`}</div>
 
 
 
@@ -342,7 +343,7 @@ function page(){
 }
 function openPage(id){open=id;confirmDel=false;$("listUI").hidden=true;$("page").hidden=false;page();scrollTo(0,0)}
 function closePage(){open=null;confirmDel=false;$("page").hidden=true;$("listUI").hidden=false;render()}
-const LABEL={paid:"оплата и договор",meet:"встреча",chat:"чат и письмо",toImpl:"передача во внедрение",toBuy:"передача в закупки",toDesign:"передача в дизайн",impl:"внедрение",buy:"закупки",design:"дизайн",closed:"закрыто",tp:"передан в ТП",implD:"срок внедрения",buyD:"срок закупок",designD:"срок дизайна",from:"ждём от",waitBy:"кто ждёт"};
+const LABEL={paid:"оплата и договор",meet:"встреча",chat:"чат и письмо",toImpl:"передача во внедрение",toBuy:"передача в закупки",toDesign:"передача в дизайн",impl:"внедрение",buy:"закупки",design:"дизайн",closed:"отказ / возврат",tp:"передан в ТП",implD:"срок внедрения",buyD:"срок закупок",designD:"срок дизайна",from:"ждём от",waitBy:"кто ждёт"};
 const pending={};
 async function save(id,k,v,extra){
   const c=clients.find(x=>x.id===id);if(!c||!col)return;
@@ -380,6 +381,8 @@ document.addEventListener("click",async e=>{
     $("tpqIn").blur();await save(open,"tpq",{t,at},{log:[...(c.log||[]),`${new Date().toLocaleDateString("ru-RU")}: вопрос в ТП — ${t}`].slice(-60)})}
   if(id==="tpqDone"&&open){const c=clients.find(x=>x.id===open);if(!c||!c.tpq)return;const w=wtxt(wh(c.tpq.at));
     await save(open,"tpq",null,{tpqs:[...(c.tpqs||[]),{t:c.tpq.t,at:c.tpq.at,end:new Date().toISOString(),w}].slice(-50),log:[...(c.log||[]),`${new Date().toLocaleDateString("ru-RU")}: ТП ответила, ждали ${w}`].slice(-60)})}
+  if(id==="closeC"&&open){const w=($("whyIn").value||"").trim();await save(open,"closed",true,{closedWhy:w,closedD:new Date().toLocaleDateString("ru-RU"),closedBy:ME})}
+  if(id==="reopen"&&open)await save(open,"closed",false);
   if(id==="del"){confirmDel=true;page()}
   if(id==="delNo"){confirmDel=false;page()}
   if(id==="delYes"&&open){const d=open;closePage();try{await col.doc(d).delete();setStatus("Клиент удалён")}catch(err){setStatus("Не удалось удалить.",true)}}
