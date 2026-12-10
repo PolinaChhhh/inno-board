@@ -323,7 +323,7 @@ function page(){
    <div class="tile"><small>Статус</small><b class="sm" style="${stCls}">${esc(stTxt)}</b></div></div>
   <div class="grid"><div style="display:flex;flex-direction:column;gap:12px">
    <div class="pn"><h3>Отделы</h3>${gantt(c,s)}</div>
-   <div class="pn"><h3>Чего ждём и от кого</h3><div class="f2"><label>От кого<select data-f="from">${opt(FROM,c.from)}</select></label><label>Кто ждёт<select data-f="waitBy">${opt(WBY,c.waitBy||"")}</select></label></div><div class="nadd"><input id="waitIn" placeholder="Новая ждулка: чего ждём…"><button class="btn" id="addWait">Добавить</button></div>
+   <div class="pn"><h3>Чего ждём и от кого</h3><div class="f2"><label>От кого<select data-f="from">${opt(FROM,c.from)}</select></label><label>Кто ждёт<select data-f="waitBy">${opt(WBY,c.waitBy||"")}</select></label></div><div class="f2">${inp(c,"last","Клиент последний раз писал","date")}${inp(c,"ping","Наш последний пинг","date")}</div><div class="meta">${tilt(c)?"В тильте: молчит "+days(calc(c).quiet)+". ":""}Даты ставит вечерний скрипт по телеге; для чатов в MAX и звонков можно поставить руками. 30+ дней тишины = тильт.</div><div class="nadd"><input id="waitIn" placeholder="Новая ждулка: чего ждём…"><button class="btn" id="addWait">Добавить</button></div>
     ${wnorm(c).map((x,i)=>({x,i})).reverse().map(({x,i})=>`<div class="note${x.done?" dn":""}"><small>${esc(x.d||"раньше")}${x.by?" · "+esc(x.by):""}${x.from?" · от: "+esc(x.from):""}${x.done?" · получено "+esc(x.done):""}</small>${esc(x.t)}${x.done?"":`<button class="wd" data-wd="${i}">получено</button>`}</div>`).join("")||'<div class="meta">Пока ничего не ждём</div>'}</div>
    <div class="pn"><h3>Заметки</h3><div class="nadd"><input id="noteIn" placeholder="Написать заметку…"><button class="btn" id="addNote">Добавить</button></div>
     ${notes.map(n=>`<div class="note"><small>${esc(n.d)}${n.by?" · "+esc(n.by):""}</small>${esc(n.t)}</div>`).join("")||'<div class="meta">Пока нет заметок</div>'}</div>
@@ -347,13 +347,13 @@ function page(){
 }
 function openPage(id){open=id;confirmDel=false;$("listUI").hidden=true;$("page").hidden=false;page();scrollTo(0,0)}
 function closePage(){open=null;confirmDel=false;$("page").hidden=true;$("listUI").hidden=false;render()}
-const LABEL={paid:"оплата и договор",meet:"встреча",chat:"чат и письмо",toImpl:"передача во внедрение",toBuy:"передача в закупки",toDesign:"передача в дизайн",impl:"внедрение",buy:"закупки",design:"дизайн",closed:"отказ / возврат",tp:"передан в ТП",implD:"срок внедрения",buyD:"срок закупок",designD:"срок дизайна",from:"ждём от",waitBy:"кто ждёт"};
+const LABEL={paid:"оплата и договор",meet:"встреча",chat:"чат и письмо",toImpl:"передача во внедрение",toBuy:"передача в закупки",toDesign:"передача в дизайн",impl:"внедрение",buy:"закупки",design:"дизайн",closed:"отказ / возврат",tp:"передан в ТП",implD:"срок внедрения",buyD:"срок закупок",designD:"срок дизайна",from:"ждём от",waitBy:"кто ждёт",last:"клиент писал",ping:"наш пинг"};
 const pending={};
 async function save(id,k,v,extra){
   const c=clients.find(x=>x.id===id);if(!c||!col)return;
   const DK={toImpl:"impl",toBuy:"buy",toDesign:"design"}[k];if(DK){extra={...(extra||{})};if(v==="не нужно")extra[DK]="не нужно";else if(c[DK]==="не нужно")extra[DK]=""}
   const patch={[k]:v,...(extra||{})};
-  if(LABEL[k]){const val=typeof v==="boolean"?(v?"✓":"снято"):(/D$|^meet$|^tp$/.test(k)?ru(v):v)||"очищено";patch.log=[...(c.log||[]),`${new Date().toLocaleDateString("ru-RU")}: ${LABEL[k]} — ${val}`].slice(-60)}
+  if(LABEL[k]){const val=typeof v==="boolean"?(v?"✓":"снято"):(/D$|^meet$|^tp$|^last$|^ping$/.test(k)?ru(v):v)||"очищено";patch.log=[...(c.log||[]),`${new Date().toLocaleDateString("ru-RU")}: ${LABEL[k]} — ${val}`].slice(-60)}
   try{await col.doc(id).update(patch);setStatus("Сохранено")}catch(e){setStatus("Не сохранилось, попробуй ещё раз.",true)}
 }
 const isText=el=>el.tagName==="TEXTAREA"||/^(text|url)$/.test(el.type);
