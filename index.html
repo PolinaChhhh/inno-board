@@ -184,6 +184,7 @@ body.ro [data-pinged],body.ro [data-snz],body.ro #pingedNow,body.ro #add,body.ro
 <script>
 {
 const STAGES=["Старт","Отделы","Передан в ТП","Отказ / возврат"];
+const okYear=v=>{const y=+String(v).slice(0,4);return y>=2020&&y<=2035};
 const fin=c=>!!(c.tp||c.closed);
 const onMop=c=>c.from==="МОП"||["toImpl","toBuy","toDesign"].some(h=>c[h]==="ждём заявку от КО");
 const tilt=c=>{if(fin(c)||!c.last)return false;const d=pd(c.last);return !!d&&dd(today,d)>=30};
@@ -414,7 +415,7 @@ async function save(id,k,v,extra){
 const isText=el=>el.tagName==="TEXTAREA"||/^(text|url)$/.test(el.type);
 document.addEventListener("change",e=>{const el=e.target;
   if(el.id==="net"){net=el.value;render();return}if(el.id==="mopF"){mopF=el.value;render();return}if(el.id==="blkF"){blkF=el.checked;render();return}if(el.id==="clsF"){showClosed=el.checked;render();return}
-  const f=el.closest("[data-f]");if(!f||!open)return;const k=f.dataset.f;clearTimeout(pending[k]);save(open,k,f.type==="checkbox"?f.checked:f.value)});
+  const f=el.closest("[data-f]");if(!f||!open)return;const k=f.dataset.f;clearTimeout(pending[k]);if(f.type==="date"){const v=f.value,id=open;if(v&&!okYear(v))return;pending[k]=setTimeout(()=>save(id,k,v),1200);return}save(open,k,f.type==="checkbox"?f.checked:f.value)});
 document.addEventListener("input",e=>{const el=e.target;if(el.id==="q"){q=el.value;render();return}
   const f=el.closest("[data-f]");if(!f||!open||!isText(f))return;const k=f.dataset.f,id=open;clearTimeout(pending[k]);pending[k]=setTimeout(()=>save(id,k,f.value),900)});
 const wnorm=c=>(c.waits&&c.waits.length)?c.waits.map(x=>({...x})):(c.wait?[{d:"",t:c.wait,from:c.from||""}]:[]);
@@ -471,7 +472,7 @@ col={doc:id=>{id=id||("c"+Date.now().toString(36)+Math.random().toString(36).sli
   delete:async()=>{const {error}=await SB.from("clients").delete().eq("id",id);if(error)throw error;clients=clients.filter(x=>x.id!==id);refresh()},
   set:async d=>{const {error}=await SB.from("clients").insert({id,data:d});if(error)throw error;upsertLocal(id,d);refresh()}}}};
 let dirty=false;const edF=a=>a&&a.closest&&a.closest("#page")&&(a.tagName==="TEXTAREA"||/^(text|url|date)$/.test(a.type||""));
-const rerPage=()=>{const a=document.activeElement,ed=edF(a),okD=ed&&a.type==="date"&&/^(19|20)\d\d-/.test(a.value);if(ed&&!okD){dirty=true;return}const k=okD&&a.dataset.f;dirty=false;page();if(k){const n=document.querySelector(`#page [data-f="${k}"]`);if(n)n.focus()}};
+const rerPage=()=>{const a=document.activeElement,ed=edF(a),okD=ed&&a.type==="date"&&okYear(a.value);if(ed&&!okD){dirty=true;return}const k=okD&&a.dataset.f;dirty=false;page();if(k){const n=document.querySelector(`#page [data-f="${k}"]`);if(n)n.focus()}};
 document.addEventListener("focusout",()=>setTimeout(()=>{if(dirty&&open&&!edF(document.activeElement)){dirty=false;page()}},60));
 refresh=()=>{if(open)rerPage();else render()};
 let chan=null;
