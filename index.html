@@ -385,7 +385,7 @@ function page(){
     ${notes.map(n=>`<div class="note"><small>${esc(n.d)}${n.by?" · автор: "+esc(n.by):""}</small>${esc(n.t)}</div>`).join("")||'<div class="meta">Пока нет заметок</div>'}</div>
   </div><div style="display:flex;flex-direction:column;gap:12px">
    <div class="pn"><h3>Ссылки</h3><button class="btn" id="copyLetter">Скопировать первое письмо клиенту</button><div class="meta" id="letterMsg"></div>${okUrl(c.pyrus)?`<a class="btn pri" style="text-align:center;text-decoration:none" href="${esc(c.pyrus)}">Открыть в Pyrus</a>`:""}${okUrl(c.chatUrl)?`<a class="btn" style="text-align:center;text-decoration:none" href="${esc(c.chatUrl)}">Чат с клиентом</a>`:""}${inp(c,"pyrus","Pyrus","url")}${inp(c,"chatUrl","Чат с клиентом","url")}</div>
-   <div class="pn"><h3>Старт</h3><label class="chk"><input type="checkbox" data-f="paid"${c.paid?" checked":""}>Оплачено и договор подписан</label>${inp(c,"meet","Проджект взял","date")}
+   <div class="pn"><h3>Старт</h3><label>Менеджер (МОП)<select data-f="mop">${opt(["",...new Set(["Елена П.","Швигаренко Е.","Сукновалов В.",...clients.map(x=>x.mop).filter(Boolean)])].sort(),c.mop||"")}</select></label><label class="chk"><input type="checkbox" data-f="paid"${c.paid?" checked":""}>Оплачено и договор подписан</label>${inp(c,"meet","Проджект взял","date")}
     <label class="chk"><input type="checkbox" data-f="chat"${c.chat?" checked":""}>Создан чат и привет. письмо</label>
     ${DEPTS.map(([,n,h])=>`<label>Передача: ${n.toLowerCase()}<select data-f="${h}">${opt(HAND,c[h])}</select></label>`).join("")}</div>
    <div class="pn"><h3>Передача в ТП</h3>${inp(c,"tp","Дата передачи в ТП","date")}<div class="meta">После передачи работа проджекта по клиенту завершена.</div></div>
@@ -403,7 +403,7 @@ function page(){
 }
 function openPage(id){open=id;confirmDel=false;$("listUI").hidden=true;$("page").hidden=false;page();scrollTo(0,0)}
 function closePage(){open=null;confirmDel=false;$("page").hidden=true;$("listUI").hidden=false;render()}
-const LABEL={paid:"оплата и договор",meet:"встреча",chat:"чат и письмо",toImpl:"передача во внедрение",toBuy:"передача в закупки",toDesign:"передача в дизайн",impl:"внедрение",buy:"закупки",design:"дизайн",closed:"отказ / возврат",tp:"передан в ТП",implD:"срок внедрения",buyD:"срок закупок",designD:"срок дизайна",from:"ждём от",waitBy:"кто ждёт",last:"клиент писал",ping:"наш пинг"};
+const LABEL={paid:"оплата и договор",meet:"встреча",chat:"чат и письмо",toImpl:"передача во внедрение",toBuy:"передача в закупки",toDesign:"передача в дизайн",impl:"внедрение",buy:"закупки",design:"дизайн",closed:"отказ / возврат",tp:"передан в ТП",implD:"срок внедрения",buyD:"срок закупок",designD:"срок дизайна",from:"ждём от",waitBy:"кто ждёт",mop:"менеджер",last:"клиент писал",ping:"наш пинг"};
 const pending={};
 async function save(id,k,v,extra){
   const c=clients.find(x=>x.id===id);if(!c||!col)return;
