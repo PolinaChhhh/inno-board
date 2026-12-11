@@ -308,8 +308,8 @@ function todos(){
   clients.filter(c=>!fin(c)&&(!mopF||c.mop===mopF)).forEach(c=>{const s=calc(c);
     ["impl","buy","design"].forEach(k=>{const d=s.dep[k];if(!d.need||!d.date||d.st==="выполнено")return;const n=dd(d.date,today);
       if(n<0)add(0,c,`${DEPN[k]}: просрочено на ${days(-n)}`,"late"+k);else if(n<=1)add(1,c,`${DEPN[k]}: срок ${n===0?"сегодня":"завтра"}`,"due"+k)});
-    ["impl","buy","design"].forEach(k=>{const d=s.dep[k];if(!d.need||d.st!=="блокер")return;const b=blkSince(c,k);
-      if(cliWait(c))return;if(b!=null&&b<3)return;add(2,c,`${DEPN[k]}: блокер${b!=null?" "+days(b):""}${c.wait?" · "+c.wait.slice(0,80):""}`,"blk"+k)});
+    {const B=[];["impl","buy","design"].forEach(k=>{const d=s.dep[k];if(!d.need||d.st!=="блокер"||cliWait(c))return;const b=blkSince(c,k);if(b!=null&&b<3)return;B.push(DEPN[k]+(b!=null?" "+days(b):""))});
+      if(B.length)add(2,c,`блокер: ${B.join(", ")}${c.wait?" · "+c.wait.slice(0,80):""}`,"blk")}
     if(cliWait(c)&&!tilt(c)){const q=ago(c.last),p=ago(c.ping);if((q==null||q>=5)&&(p==null||p>=7))add(3,c,`молчит ${q==null?"давно":days(q)}, наш пинг ${p==null?"не было":days(p)+" назад"}`,"ping")}
     if(s.stage===0&&c.paid){const a=startSince(c);const ko=["toImpl","toBuy","toDesign"].filter(h=>c[h]==="ждём заявку от КО");const rest=s.miss.filter(x=>x!=="оплата");
       if(a!=null&&a>=7&&rest.length)add(4,c,`старт ${days(a)}: ${ko.length?"ждём заявку от КО ("+c.mop+"), ":""}не хватает: ${rest.join(", ")}`,"start")}
