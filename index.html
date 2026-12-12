@@ -367,11 +367,19 @@ function launchDays(c){const end=pd(c.tp)||logD(c,LABEL.tp,v=>v!=="снято"&&
   let n=0;const d=new Date(first);
   while(d<end){const on=["impl","buy","design"].some(k=>{let s=null;for(const [t,v] of ev[k])if(t<=d)s=v;return s&&!["выполнено","блокер","не нужно","очищено"].includes(s)});if(on)n++;d.setDate(d.getDate()+1)}
   return n}
-function monthStats(L){const M={};L.filter(c=>c.tp&&!c.closed).forEach(c=>{const e=pd(c.tp)||logD(c,LABEL.tp,v=>v!=="снято"&&v!=="очищено");if(!e)return;const k=iso(e).slice(0,7);(M[k]=M[k]||[]).push(launchDays(c))});
+
+/* срок сдачи без блокеров: от «Передан в работу» до ТП минус дни, когда отделы в блокере и никто не в работе */
+function netDays(c){const end=pd(c.tp)||logD(c,LABEL.tp,v=>v!=="снято"&&v!=="очищено"),st=startD(c);if(!end||!st||end<st)return null;
+  const ev={};for(const k of ["impl","buy","design"]){ev[k]=[];for(const l of (c.log||[])){const d=pd(ruD(l));if(!d)continue;const m=l.split(": "+LABEL[k]+" — ");if(m.length===2)ev[k].push([d,m[1]])}}
+  let n=0;const d=new Date(st);
+  while(d<end){const S=["impl","buy","design"].map(k=>{let s=null;for(const [t,v] of ev[k])if(t<=d)s=v;return s});
+    const blk=S.includes("блокер")&&!S.some(s=>s&&!["выполнено","блокер","не нужно","очищено"].includes(s));if(!blk)n++;d.setDate(d.getDate()+1)}
+  return n}
+function monthStats(L){const M={};L.filter(c=>c.tp&&!c.closed).forEach(c=>{const e=pd(c.tp)||logD(c,LABEL.tp,v=>v!=="снято"&&v!=="очищено");if(!e)return;const k=iso(e).slice(0,7);(M[k]=M[k]||[]).push([launchDays(c),netDays(c)])});
   const ks=Object.keys(M).sort().reverse().slice(0,4);if(!ks.length)return "";
   const MN=["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
-  return `<div style="margin-top:14px"><b>Передано в ТП по месяцам</b><table style="margin-top:6px"><thead><tr><th>Месяц</th><th>Сдано в ТП</th><th>Среднее время запуска</th></tr></thead><tbody>${ks.map(k=>{const v=M[k].filter(x=>x!=null);return `<tr><td>${MN[+k.slice(5)-1]} ${k.slice(0,4)}</td><td>${M[k].length}</td><td>${v.length?days(Math.round(v.reduce((a,b)=>a+b,0)/v.length))+` <span class="meta">по ${v.length}</span>`:'<span class="meta">нет истории</span>'}</td></tr>`}).join("")}</tbody></table>
-  <div class="meta">Время запуска: дни, когда хотя бы один отдел в работе. Пока все отделы в блокере или ждут, счёт стоит. Считаю по истории карточки, поэтому только для клиентов, переданных в отделы с 11.12.</div></div>`}
+  return `<div style="margin-top:14px"><b>Передано в ТП по месяцам</b><table style="margin-top:6px"><thead><tr><th>Месяц</th><th>Сдано в ТП</th><th>Среднее время запуска</th><th>Срок сдачи без блокеров</th></tr></thead><tbody>${ks.map(k=>{const cell=i=>{const v=M[k].map(x=>x[i]).filter(x=>x!=null);return v.length?days(Math.round(v.reduce((a,b)=>a+b,0)/v.length))+` <span class="meta">по ${v.length}</span>`:'<span class="meta">нет данных</span>'};return `<tr><td>${MN[+k.slice(5)-1]} ${k.slice(0,4)}</td><td>${M[k].length}</td><td>${cell(0)}</td><td>${cell(1)}</td></tr>`}).join("")}</tbody></table>
+  <div class="meta">Время запуска: дни, когда хотя бы один отдел в работе. Пока все отделы в блокере или ждут, счёт стоит. Считаю по истории карточки, поэтому только для клиентов, переданных в отделы с 11.12. Срок сдачи без блокеров: от «Передан в работу» в Pyrus до ТП, минус дни, когда отделы стояли в блокере и никто не работал. Блокеры до 11.12 доска не знает, по старым клиентам они не вычитаются.</div></div>`}
 function slaStats(){const L=clients.filter(c=>!mopF||c.mop===mopF),act=L.filter(c=>!fin(c)),avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;
   const tpD=c=>pd(c.tp)||logD(c,LABEL.tp,v=>v!=="снято"&&v!=="очищено");
   const tot=L.filter(c=>c.tp&&!c.closed&&startD(c)&&tpD(c)&&tpD(c)>=startD(c)).map(c=>dd(tpD(c),startD(c)));
