@@ -169,6 +169,8 @@ body.ro [data-pinged],body.ro [data-snz],body.ro #pingedNow,body.ro #add,body.ro
       <div class="left">
         <input class="search" id="q" placeholder="Поиск клиента…" style="width:200px">
         <select class="sel" id="mopF"></select>
+        <select class="sel" id="perF" title="Период по дате «Передан в работу»"><option value="">Весь период</option><option value="m0">Этот месяц</option><option value="m1">Прошлый месяц</option><option value="m3">Последние 3 месяца</option><option value="y0">Этот год</option><option value="own">Свой период…</option></select>
+        <span id="perOwn" hidden><input type="date" class="sel" id="perA"> – <input type="date" class="sel" id="perB"></span>
         <label class="chk" style="font-size:13px"><input type="checkbox" id="blkF">Только блокеры</label>
         <label class="chk" style="font-size:13px" id="clsBox"><input type="checkbox" id="clsF">Показать отказы</label>
         <span id="layoutBox" class="seg"><button data-l="board">Доска</button><button data-l="table">Таблица</button></span>
@@ -266,9 +268,17 @@ function card(c,mode){
 }
 const colHtml=(t,l,mode)=>`<section class="col"><div class="col-h">${esc(t)}<span>${l.length}</span></div>${l.map(c=>card(c,mode)).join("")||'<div class="empty">Пусто</div>'}</section>`;
 const cols=arr=>`<div class="cols" style="--n:${arr.length}">${arr.join("")}</div>`;
+let pFrom=null,pTo=null;
+const inPer=d=>!!d&&(!pFrom||d>=pFrom)&&(!pTo||d<=pTo);
+const perOn=()=>!!(pFrom||pTo);
+function setPer(){const v=$("perF").value,y=today.getFullYear(),m=today.getMonth();$("perOwn").hidden=v!=="own";
+  if(v==="m0"){pFrom=new Date(y,m,1);pTo=null}else if(v==="m1"){pFrom=new Date(y,m-1,1);pTo=new Date(y,m,0)}else if(v==="m3"){pFrom=new Date(y,m-2,1);pTo=null}
+  else if(v==="y0"){pFrom=new Date(y,0,1);pTo=null}else if(v==="own"){pFrom=pd($("perA").value);pTo=pd($("perB").value)}else{pFrom=pTo=null}
+  render()}
+document.addEventListener("change",e=>{if(["perF","perA","perB"].includes(e.target.id))setPer()});
 function filtered(){
   const qq=q.trim().toLowerCase();
-  return clients.filter(c=>(!net||c.net===net)&&(!mopF||c.mop===mopF)&&(!qq||(c.name+" "+c.product+" "+prodLine(c)).toLowerCase().includes(qq))&&(!blkF||calc(c).blk.length));
+  return clients.filter(c=>(!net||c.net===net)&&(!mopF||c.mop===mopF)&&(!qq||(c.name+" "+c.product+" "+prodLine(c)).toLowerCase().includes(qq))&&(!blkF||calc(c).blk.length)&&(!perOn()||inPer(startD(c))));
 }
 function renderControls(){
   const vb=([k,l])=>`<button aria-pressed="${k===view}" data-v="${k}">${l}</button>`;$("views").innerHTML=vb(VIEWS[0])+vb(VIEWS[1])+`<span class="grp"><span class="grpl">В работе</span>${VIEWS.slice(2).map(vb).join("")}</span>`;
@@ -380,9 +390,9 @@ function monthStats(L){const M={};L.filter(c=>c.tp&&!c.closed).forEach(c=>{const
   const MN=["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
   return `<div><h3>Передано в ТП по месяцам</h3><table style="margin-top:8px"><thead><tr><th>Месяц</th><th>Сдано в ТП</th><th>Среднее время запуска</th><th>Срок сдачи без блокеров</th></tr></thead><tbody>${ks.map(k=>{const cell=i=>{const v=M[k].map(x=>x[i]).filter(x=>x!=null);return v.length?days(Math.round(v.reduce((a,b)=>a+b,0)/v.length))+` <span class="meta">по ${v.length}</span>`:'<span class="meta">нет данных</span>'};return `<tr><td>${MN[+k.slice(5)-1]} ${k.slice(0,4)}</td><td>${M[k].length}</td><td>${cell(0)}</td><td>${cell(1)}</td></tr>`}).join("")}</tbody></table>
   <div class="meta">Время запуска: дни, когда хотя бы один отдел в работе. Пока все отделы в блокере или ждут, счёт стоит. Считаю по истории карточки, поэтому только для клиентов, переданных в отделы с 11.12. Срок сдачи без блокеров: от «Передан в работу» в Pyrus до ТП, минус дни, когда отделы стояли в блокере и никто не работал. Блокеры до 11.12 доска не знает, по старым клиентам они не вычитаются.</div></div>`}
-function slaStats(){const L=clients.filter(c=>!mopF||c.mop===mopF),act=L.filter(c=>!fin(c)),avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;
+function slaStats(){const L0=clients.filter(c=>!mopF||c.mop===mopF),L=L0.filter(c=>!perOn()||inPer(startD(c))),act=L.filter(c=>!fin(c)),avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;
   const tpD=c=>pd(c.tp)||logD(c,LABEL.tp,v=>v!=="снято"&&v!=="очищено");
-  const tot=L.filter(c=>c.tp&&!c.closed&&startD(c)&&tpD(c)&&tpD(c)>=startD(c)).map(c=>dd(tpD(c),startD(c)));
+  const tot=L0.filter(c=>c.tp&&!c.closed&&(!perOn()||inPer(tpD(c)))&&startD(c)&&tpD(c)&&tpD(c)>=startD(c)).map(c=>dd(tpD(c),startD(c)));
   const inWork=act.map(c=>startD(c)?dd(today,startD(c)):null).filter(x=>x!=null);
   const dep=k=>{const h={impl:"toImpl",buy:"toBuy",design:"toDesign"}[k];const done=[],now=[];
     L.forEach(c=>{const s=calc(c).dep[k];if(!s.need)return;const hd=logD(c,LABEL[h],v=>v==="✓");
@@ -392,9 +402,9 @@ function slaStats(){const L=clients.filter(c=>!mopF||c.mop===mopF),act=L.filter(
   const box=(big,lab,sub)=>`<div style="min-width:150px"><div style="font-size:22px;font-weight:700">${big}</div><div>${lab}</div>${sub?`<div class="meta">${sub}</div>`:""}</div>`;
   const D=["impl","buy","design"].map(k=>{const r=dep(k);return box(r.done.length?days(avg(r.done)):"—",DEPN[k],`посчитано по ${r.done.length} · сейчас в работе ${r.now}${r.nowAvg!=null?", в среднем уже "+days(r.nowAvg):""}`)}).join("");
   const P=(t,body,note)=>`<div class="pn" style="margin-bottom:12px"><h3>${t}</h3><div style="display:flex;flex-wrap:wrap;gap:26px;margin-top:8px">${body}</div>${note?`<div class="meta" style="margin-top:10px">${note}</div>`:""}</div>`;
-  const ms=monthStats(L);
+  const ms=monthStats(L0.filter(c=>!perOn()||inPer(tpD(c))));
   return P("Клиенты",box(L.length,"всего",`в ТП ${L.filter(c=>c.tp&&!c.closed).length} · отказ ${L.filter(c=>c.closed).length}`)+box(act.length,"в работе","")+box(act.filter(c=>calc(c).stage===0).length,"на старте","")+box(act.filter(c=>calc(c).stage===1).length,"в отделах","")+box(act.filter(tilt).length,"в тильте","молчат 30+ дней"))
-   +P("Циклы",box(tot.length?days(avg(tot)):"—","средний срок сдачи",`от «Передан в работу» в Pyrus до ТП · по ${tot.length}`)+box(inWork.length?days(avg(inWork)):"—","в среднем уже в работе",`у несданных · самый долгий ${inWork.length?days(Math.max(...inWork)):"—"}`),"Календарные дни. Начало — «Передан в работу» в Pyrus, если его нет, дата встречи.")
+   +P("Циклы",box(tot.length?days(avg(tot)):"—","средний срок сдачи",`от «Передан в работу» в Pyrus до ТП · по ${tot.length}`)+box(inWork.length?days(avg(inWork)):"—","в среднем уже в работе",`у несданных · самый долгий ${inWork.length?days(Math.max(...inWork)):"—"}`),"Календарные дни. Начало — «Передан в работу» в Pyrus, если его нет, дата встречи."+(perOn()?" Средний срок сдачи — по тем, кого передали в ТП в выбранный период.":""))
    +P("Отделы",D,"От передачи в отдел до «выполнено». Считаю по истории карточки с 11.12, поэтому пока цифр мало.")
    +(ms?`<div class="pn">${ms}</div>`:"")}
 function slaHtml(){const R=slaRows(),cnt=(n,st)=>R.filter(r=>r.n===n&&r.st===st).length;
