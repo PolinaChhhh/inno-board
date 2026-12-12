@@ -353,13 +353,34 @@ function slaRows(){
       else{const n=wdays(l,today);put(9,c,n<=3?"open":"late",n<=3?`молчит ${rd(n)}, пингануть на 3-й`:`молчит ${rd(n)}, пинга после не было`)}}
   });return R}
 const SLAS=[[2,"Клиента представили проджекту","МОП","2 раб. дня от «Передан в работу» в Pyrus до встречи"],[7,"Первое письмо в чат","проджект","1 раб. день от галочки «чат» до кнопки «Скопировать первое письмо»"],[8,"Отдел назвал срок","отделы","1 раб. день от передачи ✓ до даты срока в карточке"],[9,"Напомнили молчащему клиенту","проджект","3 раб. дня тишины до нашего пинга"]];
+
+const startD=c=>ruToD(pyv(c,"Передан в работу"))||pd(c.meet)||pd(c.created);const MIG=pd("2026-12-11");
+function slaStats(){const L=clients.filter(c=>!mopF||c.mop===mopF),act=L.filter(c=>!fin(c)),avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;
+  const tpD=c=>pd(c.tp)||logD(c,LABEL.tp,v=>v!=="снято"&&v!=="очищено");
+  const tot=L.filter(c=>c.tp&&!c.closed&&startD(c)&&tpD(c)&&tpD(c)>=startD(c)).map(c=>dd(tpD(c),startD(c)));
+  const inWork=act.map(c=>startD(c)?dd(today,startD(c)):null).filter(x=>x!=null);
+  const dep=k=>{const h={impl:"toImpl",buy:"toBuy",design:"toDesign"}[k];const done=[],now=[];
+    L.forEach(c=>{const s=calc(c).dep[k];if(!s.need)return;const hd=logD(c,LABEL[h],v=>v==="✓");
+      const fd=logD(c,LABEL[k],v=>v==="выполнено");
+      if(hd&&hd>=MIG&&fd&&fd>=hd)done.push(dd(fd,hd));else if(!fin(c)&&s.hand==="✓"&&s.st!=="выполнено")now.push(hd&&hd>=MIG?dd(today,hd):null)});
+    return {done,now:now.length,nowAvg:avg(now.filter(x=>x!=null))}};
+  const box=(big,lab,sub)=>`<div style="min-width:150px"><div style="font-size:22px;font-weight:700">${big}</div><div>${lab}</div>${sub?`<div class="meta">${sub}</div>`:""}</div>`;
+  const D=["impl","buy","design"].map(k=>{const r=dep(k);return box(r.done.length?days(avg(r.done)):"—",`${DEPN[k]}: от передачи до «выполнено»`,`посчитано по ${r.done.length} · сейчас в работе ${r.now}${r.nowAvg!=null?", в среднем уже "+days(r.nowAvg):""}`)}).join("");
+  return `<div class="pn" style="margin-bottom:10px"><h3>Цифры</h3><div style="display:flex;flex-wrap:wrap;gap:22px;margin:6px 0 14px">
+   ${box(L.length,"клиентов всего",`в работе ${act.length} · в ТП ${L.filter(c=>c.tp&&!c.closed).length} · отказ ${L.filter(c=>c.closed).length}`)}
+   ${box(STAGES.slice(0,2).map((t,j)=>act.filter(c=>calc(c).stage===j).length).join(" / "),"на старте / в отделах","")}
+   ${box(tot.length?days(avg(tot)):"—","средний срок сдачи: от «Передан в работу» в Pyrus до передачи в ТП",`посчитано по ${tot.length} клиент${plural(tot.length,"у","ам","ам")}`)}
+   ${box(inWork.length?days(avg(inWork)):"—","в среднем уже в работе у тех, кто не сдан",`самый долгий ${inWork.length?days(Math.max(...inWork)):"—"}`)}
+   ${box(act.filter(tilt).length,"в тильте (молчат 30+ дней)","")}
+  </div><div style="display:flex;flex-wrap:wrap;gap:22px">${D}</div>
+  <div class="meta" style="margin-top:8px">Сроки в календарных днях. Начало работы беру из поля Pyrus «Передан в работу», если его нет, то дату встречи. Отделы считаю по истории карточки с 11.12: до этого доска даты передач не знала, поэтому сейчас там пусто, цифры появятся с новыми клиентами.</div></div>`}
 function slaHtml(){const R=slaRows(),cnt=(n,st)=>R.filter(r=>r.n===n&&r.st===st).length;
   const tile=(n,t,who,rule)=>{const ok=cnt(n,"ok"),lt=cnt(n,"late"),op=cnt(n,"open"),all=ok+lt;
     const bad=R.filter(r=>r.n===n&&r.st!=="ok").sort((a,b)=>(a.st==="late"?0:1)-(b.st==="late"?0:1));
     return `<div class="pn" style="margin-bottom:10px"><h3>${t} <span class="pill">${who}</span></h3><div class="meta">${rule}</div>
       <div style="display:flex;gap:18px;margin:8px 0;font-size:15px"><span><b style="color:var(--ok)">${ok}</b> в срок</span><span><b style="color:var(--bad)">${lt}</b> просрочено</span><span><b>${op}</b> срок идёт</span>${all?`<span class="meta">соблюдено ${Math.round(ok*100/all)}%</span>`:""}</div>
       ${bad.map(r=>`<div class="drow" style="border-top:1px solid var(--line);padding-top:6px"><button class="btn" data-open="${esc(r.c.id)}" style="text-align:left;flex:1"><b>${esc(r.c.name)}</b> <span class="meta">${esc(r.c.mop||"")}</span><div class="meta" ${r.st==="late"?'style="color:var(--bad)"':""}>${esc(r.txt)}</div></button></div>`).join("")}</div>`};
-  return `<div class="pn" style="margin-bottom:10px"><h3>SLA, черновик</h3><div class="meta">Знакомство и пинги считаю с ${ru(SLA_FROM)}, письмо и сроки отделов с ${ru(TRACK_FROM)}: доска только начала записывать эти даты, по старым клиентам их не восстановить. Рабочие дни: пн–пт, праздники пока не учитываю. Сроки взяты из листа «SLA» таблицы правил, с коммерческим директором ещё не утверждены.</div></div>`
+  return slaStats()+`<div class="pn" style="margin-bottom:10px"><h3>SLA, черновик</h3><div class="meta">Знакомство и пинги считаю с ${ru(SLA_FROM)}, письмо и сроки отделов с ${ru(TRACK_FROM)}: доска только начала записывать эти даты, по старым клиентам их не восстановить. Рабочие дни: пн–пт, праздники пока не учитываю. Сроки взяты из листа «SLA» таблицы правил, с коммерческим директором ещё не утверждены.</div></div>`
    +SLAS.map(x=>tile(...x)).join("")
    +`<div class="pn"><h3>Пока не считаю</h3><div class="meta">1 карточка в Pyrus заполнена · 3 дата старта внедрения · 4 проджект утвердил карточку · 5 правки менеджера · 6 чат после передачи задач · 10 сдвиг старта · 11 ответ менеджера · 12 пятничная сводка. Для них нужны даты, которых нет ни в доске, ни в Pyrus (например, поле «Утверждение проджектом» в форме Pyrus).</div></div>`}
 /* first message */
