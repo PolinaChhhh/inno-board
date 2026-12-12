@@ -378,7 +378,7 @@ function netDays(c){const end=pd(c.tp)||logD(c,LABEL.tp,v=>v!=="снято"&&v!=
 function monthStats(L){const M={};L.filter(c=>c.tp&&!c.closed).forEach(c=>{const e=pd(c.tp)||logD(c,LABEL.tp,v=>v!=="снято"&&v!=="очищено");if(!e)return;const k=iso(e).slice(0,7);(M[k]=M[k]||[]).push([launchDays(c),netDays(c)])});
   const ks=Object.keys(M).sort().reverse().slice(0,4);if(!ks.length)return "";
   const MN=["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
-  return `<div style="margin-top:14px"><b>Передано в ТП по месяцам</b><table style="margin-top:6px"><thead><tr><th>Месяц</th><th>Сдано в ТП</th><th>Среднее время запуска</th><th>Срок сдачи без блокеров</th></tr></thead><tbody>${ks.map(k=>{const cell=i=>{const v=M[k].map(x=>x[i]).filter(x=>x!=null);return v.length?days(Math.round(v.reduce((a,b)=>a+b,0)/v.length))+` <span class="meta">по ${v.length}</span>`:'<span class="meta">нет данных</span>'};return `<tr><td>${MN[+k.slice(5)-1]} ${k.slice(0,4)}</td><td>${M[k].length}</td><td>${cell(0)}</td><td>${cell(1)}</td></tr>`}).join("")}</tbody></table>
+  return `<div><h3>Передано в ТП по месяцам</h3><table style="margin-top:8px"><thead><tr><th>Месяц</th><th>Сдано в ТП</th><th>Среднее время запуска</th><th>Срок сдачи без блокеров</th></tr></thead><tbody>${ks.map(k=>{const cell=i=>{const v=M[k].map(x=>x[i]).filter(x=>x!=null);return v.length?days(Math.round(v.reduce((a,b)=>a+b,0)/v.length))+` <span class="meta">по ${v.length}</span>`:'<span class="meta">нет данных</span>'};return `<tr><td>${MN[+k.slice(5)-1]} ${k.slice(0,4)}</td><td>${M[k].length}</td><td>${cell(0)}</td><td>${cell(1)}</td></tr>`}).join("")}</tbody></table>
   <div class="meta">Время запуска: дни, когда хотя бы один отдел в работе. Пока все отделы в блокере или ждут, счёт стоит. Считаю по истории карточки, поэтому только для клиентов, переданных в отделы с 11.12. Срок сдачи без блокеров: от «Передан в работу» в Pyrus до ТП, минус дни, когда отделы стояли в блокере и никто не работал. Блокеры до 11.12 доска не знает, по старым клиентам они не вычитаются.</div></div>`}
 function slaStats(){const L=clients.filter(c=>!mopF||c.mop===mopF),act=L.filter(c=>!fin(c)),avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;
   const tpD=c=>pd(c.tp)||logD(c,LABEL.tp,v=>v!=="снято"&&v!=="очищено");
@@ -390,15 +390,13 @@ function slaStats(){const L=clients.filter(c=>!mopF||c.mop===mopF),act=L.filter(
       if(hd&&hd>=MIG&&fd&&fd>=hd)done.push(dd(fd,hd));else if(!fin(c)&&s.hand==="✓"&&s.st!=="выполнено")now.push(hd&&hd>=MIG?dd(today,hd):null)});
     return {done,now:now.length,nowAvg:avg(now.filter(x=>x!=null))}};
   const box=(big,lab,sub)=>`<div style="min-width:150px"><div style="font-size:22px;font-weight:700">${big}</div><div>${lab}</div>${sub?`<div class="meta">${sub}</div>`:""}</div>`;
-  const D=["impl","buy","design"].map(k=>{const r=dep(k);return box(r.done.length?days(avg(r.done)):"—",`${DEPN[k]}: от передачи до «выполнено»`,`посчитано по ${r.done.length} · сейчас в работе ${r.now}${r.nowAvg!=null?", в среднем уже "+days(r.nowAvg):""}`)}).join("");
-  return `<div class="pn" style="margin-bottom:10px"><h3>Цифры</h3><div style="display:flex;flex-wrap:wrap;gap:22px;margin:6px 0 14px">
-   ${box(L.length,"клиентов всего",`в работе ${act.length} · в ТП ${L.filter(c=>c.tp&&!c.closed).length} · отказ ${L.filter(c=>c.closed).length}`)}
-   ${box(STAGES.slice(0,2).map((t,j)=>act.filter(c=>calc(c).stage===j).length).join(" / "),"на старте / в отделах","")}
-   ${box(tot.length?days(avg(tot)):"—","средний срок сдачи: от «Передан в работу» в Pyrus до передачи в ТП",`посчитано по ${tot.length} клиент${plural(tot.length,"у","ам","ам")}`)}
-   ${box(inWork.length?days(avg(inWork)):"—","в среднем уже в работе у тех, кто не сдан",`самый долгий ${inWork.length?days(Math.max(...inWork)):"—"}`)}
-   ${box(act.filter(tilt).length,"в тильте (молчат 30+ дней)","")}
-  </div><div style="display:flex;flex-wrap:wrap;gap:22px">${D}</div>
-  ${monthStats(L)}<div class="meta" style="margin-top:8px">Сроки в календарных днях. Начало работы беру из поля Pyrus «Передан в работу», если его нет, то дату встречи. Отделы считаю по истории карточки с 11.12: до этого доска даты передач не знала, поэтому сейчас там пусто, цифры появятся с новыми клиентами.</div></div>`}
+  const D=["impl","buy","design"].map(k=>{const r=dep(k);return box(r.done.length?days(avg(r.done)):"—",DEPN[k],`посчитано по ${r.done.length} · сейчас в работе ${r.now}${r.nowAvg!=null?", в среднем уже "+days(r.nowAvg):""}`)}).join("");
+  const P=(t,body,note)=>`<div class="pn" style="margin-bottom:12px"><h3>${t}</h3><div style="display:flex;flex-wrap:wrap;gap:26px;margin-top:8px">${body}</div>${note?`<div class="meta" style="margin-top:10px">${note}</div>`:""}</div>`;
+  const ms=monthStats(L);
+  return P("Клиенты",box(L.length,"всего",`в ТП ${L.filter(c=>c.tp&&!c.closed).length} · отказ ${L.filter(c=>c.closed).length}`)+box(act.length,"в работе","")+box(act.filter(c=>calc(c).stage===0).length,"на старте","")+box(act.filter(c=>calc(c).stage===1).length,"в отделах","")+box(act.filter(tilt).length,"в тильте","молчат 30+ дней"))
+   +P("Циклы",box(tot.length?days(avg(tot)):"—","средний срок сдачи",`от «Передан в работу» в Pyrus до ТП · по ${tot.length}`)+box(inWork.length?days(avg(inWork)):"—","в среднем уже в работе",`у несданных · самый долгий ${inWork.length?days(Math.max(...inWork)):"—"}`),"Календарные дни. Начало — «Передан в работу» в Pyrus, если его нет, дата встречи.")
+   +P("Отделы",D,"От передачи в отдел до «выполнено». Считаю по истории карточки с 11.12, поэтому пока цифр мало.")
+   +(ms?`<div class="pn">${ms}</div>`:"")}
 function slaHtml(){const R=slaRows(),cnt=(n,st)=>R.filter(r=>r.n===n&&r.st===st).length;
   const tile=(n,t,who,rule)=>{const ok=cnt(n,"ok"),lt=cnt(n,"late"),op=cnt(n,"open"),all=ok+lt;
     const bad=R.filter(r=>r.n===n&&r.st!=="ok").sort((a,b)=>(a.st==="late"?0:1)-(b.st==="late"?0:1));
