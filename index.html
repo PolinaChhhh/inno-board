@@ -355,6 +355,23 @@ function slaRows(){
 const SLAS=[[2,"Клиента представили проджекту","МОП","2 раб. дня от «Передан в работу» в Pyrus до встречи"],[7,"Первое письмо в чат","проджект","1 раб. день от галочки «чат» до кнопки «Скопировать первое письмо»"],[8,"Отдел назвал срок","отделы","1 раб. день от передачи ✓ до даты срока в карточке"],[9,"Напомнили молчащему клиенту","проджект","3 раб. дня тишины до нашего пинга"]];
 
 const startD=c=>ruToD(pyv(c,"Передан в работу"))||pd(c.meet)||pd(c.created);const MIG=pd("2026-12-11");
+
+/* время запуска: дни, когда хотя бы один отдел реально в работе (передан, не выполнено, не блокер) */
+function launchDays(c){const end=pd(c.tp)||logD(c,LABEL.tp,v=>v!=="снято"&&v!=="очищено");if(!end)return null;
+  const ev={};let first=null;
+  for(const k of ["impl","buy","design"]){const h={impl:"toImpl",buy:"toBuy",design:"toDesign"}[k];ev[k]=[];
+    for(const l of (c.log||[])){const d=pd(ruD(l));if(!d)continue;
+      if(l.includes(": "+LABEL[h]+" — ✓")){ev[k].push([d,"передано"]);if(!first||d<first)first=d}
+      else{const m=l.split(": "+LABEL[k]+" — ");if(m.length===2)ev[k].push([d,m[1]])}}}
+  if(!first||first<MIG||end<=first)return null;
+  let n=0;const d=new Date(first);
+  while(d<end){const on=["impl","buy","design"].some(k=>{let s=null;for(const [t,v] of ev[k])if(t<=d)s=v;return s&&!["выполнено","блокер","не нужно","очищено"].includes(s)});if(on)n++;d.setDate(d.getDate()+1)}
+  return n}
+function monthStats(L){const M={};L.filter(c=>c.tp&&!c.closed).forEach(c=>{const e=pd(c.tp)||logD(c,LABEL.tp,v=>v!=="снято"&&v!=="очищено");if(!e)return;const k=iso(e).slice(0,7);(M[k]=M[k]||[]).push(launchDays(c))});
+  const ks=Object.keys(M).sort().reverse().slice(0,4);if(!ks.length)return "";
+  const MN=["январь","февраль","март","апрель","май","июнь","июль","август","сентябрь","октябрь","ноябрь","декабрь"];
+  return `<div style="margin-top:14px"><b>Передано в ТП по месяцам</b><table style="margin-top:6px"><thead><tr><th>Месяц</th><th>Сдано в ТП</th><th>Среднее время запуска</th></tr></thead><tbody>${ks.map(k=>{const v=M[k].filter(x=>x!=null);return `<tr><td>${MN[+k.slice(5)-1]} ${k.slice(0,4)}</td><td>${M[k].length}</td><td>${v.length?days(Math.round(v.reduce((a,b)=>a+b,0)/v.length))+` <span class="meta">по ${v.length}</span>`:'<span class="meta">нет истории</span>'}</td></tr>`}).join("")}</tbody></table>
+  <div class="meta">Время запуска: дни, когда хотя бы один отдел в работе. Пока все отделы в блокере или ждут, счёт стоит. Считаю по истории карточки, поэтому только для клиентов, переданных в отделы с 11.12.</div></div>`}
 function slaStats(){const L=clients.filter(c=>!mopF||c.mop===mopF),act=L.filter(c=>!fin(c)),avg=a=>a.length?Math.round(a.reduce((x,y)=>x+y,0)/a.length):null;
   const tpD=c=>pd(c.tp)||logD(c,LABEL.tp,v=>v!=="снято"&&v!=="очищено");
   const tot=L.filter(c=>c.tp&&!c.closed&&startD(c)&&tpD(c)&&tpD(c)>=startD(c)).map(c=>dd(tpD(c),startD(c)));
@@ -373,7 +390,7 @@ function slaStats(){const L=clients.filter(c=>!mopF||c.mop===mopF),act=L.filter(
    ${box(inWork.length?days(avg(inWork)):"—","в среднем уже в работе у тех, кто не сдан",`самый долгий ${inWork.length?days(Math.max(...inWork)):"—"}`)}
    ${box(act.filter(tilt).length,"в тильте (молчат 30+ дней)","")}
   </div><div style="display:flex;flex-wrap:wrap;gap:22px">${D}</div>
-  <div class="meta" style="margin-top:8px">Сроки в календарных днях. Начало работы беру из поля Pyrus «Передан в работу», если его нет, то дату встречи. Отделы считаю по истории карточки с 11.12: до этого доска даты передач не знала, поэтому сейчас там пусто, цифры появятся с новыми клиентами.</div></div>`}
+  ${monthStats(L)}<div class="meta" style="margin-top:8px">Сроки в календарных днях. Начало работы беру из поля Pyrus «Передан в работу», если его нет, то дату встречи. Отделы считаю по истории карточки с 11.12: до этого доска даты передач не знала, поэтому сейчас там пусто, цифры появятся с новыми клиентами.</div></div>`}
 function slaHtml(){const R=slaRows(),cnt=(n,st)=>R.filter(r=>r.n===n&&r.st===st).length;
   const tile=(n,t,who,rule)=>{const ok=cnt(n,"ok"),lt=cnt(n,"late"),op=cnt(n,"open"),all=ok+lt;
     const bad=R.filter(r=>r.n===n&&r.st!=="ok").sort((a,b)=>(a.st==="late"?0:1)-(b.st==="late"?0:1));
