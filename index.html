@@ -225,7 +225,7 @@ function prodLine(c){const eq=pyv(c,"Оборудование"),g=pyv(c,"Поз�
   if(eq&&!/^(нет|пока нет)$/i.test(eq))out.push(eq);if(g&&g!=="0")out.push(g+" генераций");
   return out.length?out.join(" + "):(c.product||"")}
 function calc(c){
-  const dep={};DEPTS.forEach(([k,,h])=>dep[k]={need:c[h]==="не нужно"?false:(c[h]==="✓"||c[k]!=="не нужно"),st:c[k]==="не нужно"?"":(c[k]||""),date:pd(c[k+"D"]),hand:c[h]||""});
+  const dep={};DEPTS.forEach(([k,,h])=>dep[k]={need:c[h]==="✓",st:c[k]==="не нужно"?"":(c[k]||""),date:pd(c[k+"D"]),hand:c[h]||""});
   const need=DEPTS.filter(([k])=>dep[k].need),done=need.filter(([k])=>dep[k].st==="выполнено").length;
   const miss=[],mopMiss=[];
   if(!c.paid){miss.push("оплата");mopMiss.push("оплата и договор")}
@@ -362,7 +362,7 @@ function gantt(c,s){
   const col=v=>({"блокер":"var(--bad)","выполнено":"var(--ok)","в работе":"var(--accent)","в доставке клиенту":"var(--warn)"}[v]||"var(--muted)");
   return `<div class="gantt"><div></div><div class="ghead">${ticks.join("")}</div>${ks.map(([k,n])=>{const d=s.dep[k],end=d.date||today;
     return `<div><b style="font-size:13px">${n}</b><div class="dctl"><select data-f="${k}" aria-label="${n}: статус">${opt(["",...dst(k)],c[k]==="не нужно"?"":c[k])}</select><input type="date" data-f="${k}D" value="${esc(c[k+"D"]||"")}" aria-label="${n}: срок"></div></div>
-    <div class="lane"><i style="left:${x(st)}%;width:${Math.max(1,x(end)-x(st))}%;background:${col(d.st)};${d.date?"":"opacity:.45"}"></i><span class="now" style="left:${x(today)}%"></span></div>`}).join("")||'<p class="meta">Отделы не нужны</p>'}</div>
+    <div class="lane"><i style="left:${x(st)}%;width:${Math.max(1,x(end)-x(st))}%;background:${col(d.st)};${d.date?"":"opacity:.45"}"></i><span class="now" style="left:${x(today)}%"></span></div>`}).join("")||'<p class="meta">Отделы появятся, когда в «Старте» у передачи в отдел стоит ✓.</p>'}</div>
     <div class="meta">Полоса от встречи до срока отдела, бледная, если срока нет. Красная линия — сегодня.</div>`;
 }
 function page(){
