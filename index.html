@@ -188,7 +188,7 @@ const okYear=v=>{const y=+String(v).slice(0,4);return y>=2020&&y<=2035};
 const fin=c=>!!(c.tp||c.closed);
 const onMop=c=>c.from==="МОП"||["toImpl","toBuy","toDesign"].some(h=>c[h]==="ждём заявку от КО");
 const tilt=c=>{if(fin(c)||!c.last)return false;const d=pd(c.last);return !!d&&dd(today,d)>=30};
-const VDESC={today:"Что сделать сегодня: просрочки, сроки на завтра, блокеры, кого пингануть, кого дожать на старте, кого пора в ТП. «Перенос на завтра» прячет строку до завтра.",proj:"Все клиенты по стадиям: старт (оплата, встреча, чат, передачи в отделы) → работа отделов → передан в ТП. Переключатель «Таблица» показывает то же списком.",ping:"Клиенты, от которых мы ждём ответа. Колонки показывают, какой отдел стоит из-за клиента. Это список, кого пинговать. В «Тильт» сами встают клиенты, у которых 30+ дней не было движения, и сами уходят, как только движение появится.",mop:"Что висит на менеджерах продаж: оплата, договор и передачи в отделы. Своя колонка на каждого менеджера. Сюда сами попадают клиенты, где в «Старте» стоит «ждём заявку от КО» или «ждём от: МОП».",buy:"Закупки и доставка оборудования по статусам: передано, в работе, блокер, в доставке клиенту, выполнено.",impl:"Техническое внедрение по статусам: передано, в работе, блокер, выполнено. Красная рамка — блокер внедрения.",design:"Дизайн (заставки, баннеры, генерации) по статусам: передано, в работе, блокер, выполнено.",tp:"Финиш: кого пора передавать в ТП и кто уже передан на поддержку."};const VIEWS=[["today","Сегодня"],["proj","Все точки"],["ping","Клиенты"],["mop","МОП"],["buy","Закупки"],["impl","Внедрение"],["design","Дизайн"],["tp","ТП"]];
+const VDESC={sla:"Соблюдаются ли сроки по SLA: что в срок, что просрочено и у кого. Нажми на клиента, чтобы открыть карточку.",today:"Что сделать сегодня: просрочки, сроки на завтра, блокеры, кого пингануть, кого дожать на старте, кого пора в ТП. «Перенос на завтра» прячет строку до завтра.",proj:"Все клиенты по стадиям: старт (оплата, встреча, чат, передачи в отделы) → работа отделов → передан в ТП. Переключатель «Таблица» показывает то же списком.",ping:"Клиенты, от которых мы ждём ответа. Колонки показывают, какой отдел стоит из-за клиента. Это список, кого пинговать. В «Тильт» сами встают клиенты, у которых 30+ дней не было движения, и сами уходят, как только движение появится.",mop:"Что висит на менеджерах продаж: оплата, договор и передачи в отделы. Своя колонка на каждого менеджера. Сюда сами попадают клиенты, где в «Старте» стоит «ждём заявку от КО» или «ждём от: МОП».",buy:"Закупки и доставка оборудования по статусам: передано, в работе, блокер, в доставке клиенту, выполнено.",impl:"Техническое внедрение по статусам: передано, в работе, блокер, выполнено. Красная рамка — блокер внедрения.",design:"Дизайн (заставки, баннеры, генерации) по статусам: передано, в работе, блокер, выполнено.",tp:"Финиш: кого пора передавать в ТП и кто уже передан на поддержку."};const VIEWS=[["today","Сегодня"],["proj","Все точки"],["ping","Клиенты"],["mop","МОП"],["buy","Закупки"],["impl","Внедрение"],["design","Дизайн"],["tp","ТП"],["sla","SLA"]];
 const DEPTS=[["impl","Внедрение","toImpl"],["buy","Закупки / доставки","toBuy"],["design","Дизайн","toDesign"]];
 const DST=["передано","в работе","блокер","выполнено"],DSTB=["передано","в работе","блокер","в доставке клиенту","выполнено"];
 const dst=k=>k==="buy"?DSTB:DST;
@@ -288,6 +288,7 @@ function render(){
   renderControls();$("vdesc").textContent=VDESC[view]||"";
   const L=filtered(),act=L.filter(c=>!fin(c)),m=$("main");
   if(view==="today"){m.innerHTML=todayHtml();return}
+  if(view==="sla"){m.innerHTML=slaHtml();return}
   if(view==="proj")m.innerHTML=layout==="table"?table(L.filter(c=>showClosed||!c.closed)):cols(STAGES.slice(0,showClosed?4:3).map((t,j)=>colHtml(t,L.filter(c=>calc(c).stage===j),"proj")));
   else if(view==="ping"){const T=act.filter(tilt),P=act.filter(c=>c.from==="клиент"&&!tilt(c)),g=w=>P.filter(c=>waitBy(c)===w);
     m.innerHTML=cols([colHtml("Ждёт проджект",g("проджект"),"ping"),colHtml("Ждёт внедрение",g("внедрение"),"ping"),colHtml("Ждут закупки",g("закупки"),"ping"),colHtml("Ждёт дизайн",g("дизайн"),"ping"),colHtml("Не указано, кто ждёт",g(""),"ping"),colHtml("Тильт: молчит 30+ дней",T,"ping")])}
@@ -319,6 +320,48 @@ const TG=["Просрочено","Срок сегодня или завтра","
 function todayHtml(){const T=todos();
   return `<div class="pn" style="margin-bottom:10px"><h3>Сегодня ${T.length} ${plural(T.length,"дело","дела","дел")}</h3></div>`+(TG.map((t,g)=>{const L=T.filter(x=>x.g===g);if(!L.length)return "";
     return `<div class="pn" style="margin-bottom:10px"><h3>${t} <span class="pill">${L.length}</span></h3>${L.map(x=>`<div class="drow" style="border-top:1px solid var(--line);padding-top:6px"><button class="btn" data-open="${esc(x.c.id)}" style="text-align:left;flex:1"><b>${esc(x.c.name)}</b><div class="meta">${esc(x.why)}</div></button>${x.g===3?`<button class="btn" data-pinged="${esc(x.c.id)}">Пинганула</button>`:""}<button class="btn" data-snz="${esc(x.c.id)}|${x.key}">Перенос на завтра</button></div>`).join("")}</div>`}).join("")||'<div class="pn">На сегодня всё чисто.</div>')}
+/* sla dashboard */
+const SLA_FROM="2026-12-01",TRACK_FROM="2026-12-14";
+const rd=n=>`${n} раб. ${plural(n,"день","дня","дней")}`;
+const wdays=(a,b)=>{if(!a||!b)return null;let n=0;const d=new Date(a);while(d<b){d.setDate(d.getDate()+1);const w=d.getDay();if(w&&w<6)n++}return d>b?0:n};
+const logD=(c,lab,test)=>{for(const l of (c.log||[])){const i=l.indexOf(": "+lab+" — ");if(i>0&&(!test||test(l.slice(i+lab.length+5))))return pd(ruD(l))}return null};
+const ruToD=s=>pd(ruD(s||""));
+function slaRows(){
+  const L=clients.filter(c=>!c.closed&&(!mopF||c.mop===mopF)),R=[];
+  const put=(n,c,st,txt)=>R.push({n,c,st,txt});
+  L.forEach(c=>{const s=calc(c);
+    // 2: знакомство с проджектом за 2 раб. дня после «Передан в работу»
+    const pw=ruToD(pyv(c,"Передан в работу"));
+    if(pw&&pw>=pd(SLA_FROM)){const m=pd(c.meet);
+      if(m){const n=wdays(pw,m);put(2,c,n<=2?"ok":"late",n<=2?`за ${rd(n)}`:`за ${rd(n)}, срок 2`)}
+      else{const n=wdays(pw,today);put(2,c,n<=2?"open":"late",n<=2?`прошло ${rd(n)} из 2`:`встречи нет уже ${rd(n)}`)}}
+    // 7: письмо за 1 раб. день после чата
+    const ch=logD(c,LABEL.chat,v=>v==="✓");
+    if(ch&&ch>=pd(TRACK_FROM)){const lt=pd(c.letterD);
+      if(lt){const n=wdays(ch,lt);put(7,c,n<=1?"ok":"late",`письмо через ${days(n)}`)}
+      else if(!fin(c)){const n=wdays(ch,today);put(7,c,n<=1?"open":"late",n<=1?"письмо ещё не скопировано, срок сегодня-завтра":`чат ${days(n)} назад, письма нет`)}}
+    // 8: отдел назвал срок за 1 раб. день после передачи
+    ["impl","buy","design"].forEach(k=>{const h={impl:"toImpl",buy:"toBuy",design:"toDesign"}[k];
+      const hd=logD(c,LABEL[h],v=>v==="✓");if(!hd||hd<pd(TRACK_FROM)||!s.dep[k].need)return;
+      const sd=logD(c,LABEL[k+"D"],v=>v!=="очищено");
+      if(sd){const n=wdays(hd,sd);put(8,c,n<=1?"ok":"late",`${DEPN[k]}: срок назван через ${days(n)}`)}
+      else if(c[k+"D"])put(8,c,"ok",`${DEPN[k]}: срок есть`);
+      else if(!fin(c)){const n=wdays(hd,today);put(8,c,n<=1?"open":"late",n<=1?`${DEPN[k]}: срока пока нет, ждём до завтра`:`${DEPN[k]}: срока нет уже ${days(n)}`)}});
+    // 9: клиент молчит — напомнить за 3 раб. дня
+    if(!fin(c)&&!tilt(c)&&cliWait(c)&&c.last&&c.last>=SLA_FROM){const l=pd(c.last),p=pd(c.ping);
+      if(p&&p>=l){const n=wdays(l,p);put(9,c,n<=3?"ok":"late",`пинг через ${rd(n)} тишины`)}
+      else{const n=wdays(l,today);put(9,c,n<=3?"open":"late",n<=3?`молчит ${rd(n)}, пингануть на 3-й`:`молчит ${rd(n)}, пинга после не было`)}}
+  });return R}
+const SLAS=[[2,"Клиента представили проджекту","МОП","2 раб. дня от «Передан в работу» в Pyrus до встречи"],[7,"Первое письмо в чат","проджект","1 раб. день от галочки «чат» до кнопки «Скопировать первое письмо»"],[8,"Отдел назвал срок","отделы","1 раб. день от передачи ✓ до даты срока в карточке"],[9,"Напомнили молчащему клиенту","проджект","3 раб. дня тишины до нашего пинга"]];
+function slaHtml(){const R=slaRows(),cnt=(n,st)=>R.filter(r=>r.n===n&&r.st===st).length;
+  const tile=(n,t,who,rule)=>{const ok=cnt(n,"ok"),lt=cnt(n,"late"),op=cnt(n,"open"),all=ok+lt;
+    const bad=R.filter(r=>r.n===n&&r.st!=="ok").sort((a,b)=>(a.st==="late"?0:1)-(b.st==="late"?0:1));
+    return `<div class="pn" style="margin-bottom:10px"><h3>${t} <span class="pill">${who}</span></h3><div class="meta">${rule}</div>
+      <div style="display:flex;gap:18px;margin:8px 0;font-size:15px"><span><b style="color:var(--ok)">${ok}</b> в срок</span><span><b style="color:var(--bad)">${lt}</b> просрочено</span><span><b>${op}</b> срок идёт</span>${all?`<span class="meta">соблюдено ${Math.round(ok*100/all)}%</span>`:""}</div>
+      ${bad.map(r=>`<div class="drow" style="border-top:1px solid var(--line);padding-top:6px"><button class="btn" data-open="${esc(r.c.id)}" style="text-align:left;flex:1"><b>${esc(r.c.name)}</b> <span class="meta">${esc(r.c.mop||"")}</span><div class="meta" ${r.st==="late"?'style="color:var(--bad)"':""}>${esc(r.txt)}</div></button></div>`).join("")}</div>`};
+  return `<div class="pn" style="margin-bottom:10px"><h3>SLA, черновик</h3><div class="meta">Знакомство и пинги считаю с ${ru(SLA_FROM)}, письмо и сроки отделов с ${ru(TRACK_FROM)}: доска только начала записывать эти даты, по старым клиентам их не восстановить. Рабочие дни: пн–пт, праздники пока не учитываю. Сроки взяты из листа «SLA» таблицы правил, с коммерческим директором ещё не утверждены.</div></div>`
+   +SLAS.map(x=>tile(...x)).join("")
+   +`<div class="pn"><h3>Пока не считаю</h3><div class="meta">1 карточка в Pyrus заполнена · 3 дата старта внедрения · 4 проджект утвердил карточку · 5 правки менеджера · 6 чат после передачи задач · 10 сдвиг старта · 11 ответ менеджера · 12 пятничная сводка. Для них нужны даты, которых нет ни в доске, ни в Pyrus (например, поле «Утверждение проджектом» в форме Pyrus).</div></div>`}
 /* first message */
 function letter(c){const r=l=>pyv(c,l);const eq=r("Оборудование"),g=r("Позиций для генерации"),lic=r("Лицензия"),adr=r("Адрес точки");
   const nm=(ME||"").split(/\s+/)[0]||"[имя]",tag=/полин/i.test(ME)?"@polinachgnv":"[ваш тег]";
@@ -403,7 +446,7 @@ function page(){
 }
 function openPage(id){open=id;confirmDel=false;$("listUI").hidden=true;$("page").hidden=false;page();scrollTo(0,0)}
 function closePage(){open=null;confirmDel=false;$("page").hidden=true;$("listUI").hidden=false;render()}
-const LABEL={paid:"оплата и договор",meet:"встреча",chat:"чат и письмо",toImpl:"передача во внедрение",toBuy:"передача в закупки",toDesign:"передача в дизайн",impl:"внедрение",buy:"закупки",design:"дизайн",closed:"отказ / возврат",tp:"передан в ТП",implD:"срок внедрения",buyD:"срок закупок",designD:"срок дизайна",from:"ждём от",waitBy:"кто ждёт",mop:"менеджер",last:"клиент писал",ping:"наш пинг"};
+const LABEL={paid:"оплата и договор",meet:"встреча",chat:"чат и письмо",toImpl:"передача во внедрение",toBuy:"передача в закупки",toDesign:"передача в дизайн",impl:"внедрение",buy:"закупки",design:"дизайн",closed:"отказ / возврат",tp:"передан в ТП",implD:"срок внедрения",buyD:"срок закупок",designD:"срок дизайна",from:"ждём от",waitBy:"кто ждёт",mop:"менеджер",last:"клиент писал",ping:"наш пинг",letterD:"первое письмо"};
 const pending={};
 async function save(id,k,v,extra){
   const c=clients.find(x=>x.id===id);if(!c||!col)return;
@@ -446,7 +489,7 @@ document.addEventListener("click",async e=>{
   const pg=e.target.closest("[data-pinged]");if(pg){await col.doc(pg.dataset.pinged).update({ping:TODAY});return}
   const sz=e.target.closest("[data-snz]");if(sz){const [cid,key]=sz.dataset.snz.split("|");const c=clients.find(x=>x.id===cid);await col.doc(cid).update({snz:{...((c&&c.snz)||{}),[key]:TODAY}});return}
   if(id==="pingedNow"&&open){await save(open,"ping",TODAY);return}
-  if(id==="copyLetter"&&open){const c=clients.find(x=>x.id===open);const t=letter(c);try{await navigator.clipboard.writeText(t);$("letterMsg").textContent="Скопировано. Проверь то, что в [скобках], и приложи дорожную карту."}catch(err){$("letterMsg").innerHTML='<textarea class="copybox" readonly></textarea>';const ta=$("letterMsg").querySelector("textarea");ta.value=t;ta.select()}return}
+  if(id==="copyLetter"&&open){const c=clients.find(x=>x.id===open);const t=letter(c);if(!RO&&!c.letterD)save(open,"letterD",TODAY);try{await navigator.clipboard.writeText(t);$("letterMsg").textContent="Скопировано. Проверь то, что в [скобках], и приложи дорожную карту."}catch(err){$("letterMsg").innerHTML='<textarea class="copybox" readonly></textarea>';const ta=$("letterMsg").querySelector("textarea");ta.value=t;ta.select()}return}
   if(id==="del"){confirmDel=true;page()}
   if(id==="delNo"){confirmDel=false;page()}
   if(id==="delYes"&&open){const d=open;closePage();try{await col.doc(d).delete();setStatus("Клиент удалён")}catch(err){setStatus("Не удалось удалить.",true)}}
