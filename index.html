@@ -189,7 +189,8 @@ const STAGES=["Старт","Отделы","Передан в ТП","Отказ /
 const okYear=v=>{const y=+String(v).slice(0,4);return y>=2020&&y<=2035};
 const fin=c=>!!(c.tp||c.closed);
 const onMop=c=>c.from==="МОП"||["toImpl","toBuy","toDesign"].some(h=>c[h]==="ждём заявку от КО");
-const tilt=c=>{if(fin(c)||!c.last)return false;const d=pd(c.last);return !!d&&dd(today,d)>=30};
+const later=c=>!fin(c)&&!!pd(c.next)&&pd(c.next)>today;
+const tilt=c=>{if(fin(c)||!c.last||later(c))return false;const d=pd(c.last);return !!d&&dd(today,d)>=30};
 const VDESC={sla:"Цифры по клиентам: сколько в работе, сроки сдачи, отделы, передачи в ТП по месяцам.",today:"Что сделать сегодня: просрочки, сроки на завтра, блокеры, кого пингануть, кого дожать на старте, кого пора в ТП. «Перенос на завтра» прячет строку до завтра.",proj:"Все клиенты по стадиям: старт (оплата, встреча, чат, передачи в отделы) → работа отделов → передан в ТП. Переключатель «Таблица» показывает то же списком.",ping:"Клиенты, от которых мы ждём ответа. Колонки показывают, какой отдел стоит из-за клиента. Это список, кого пинговать. В «Тильт» сами встают клиенты, у которых 30+ дней не было движения, и сами уходят, как только движение появится.",mop:"Что висит на менеджерах продаж: оплата, договор и передачи в отделы. Своя колонка на каждого менеджера. Сюда сами попадают клиенты, где в «Старте» стоит «ждём заявку от КО» или «ждём от: МОП».",buy:"Закупки и доставка оборудования по статусам: передано, в работе, блокер, в доставке клиенту, выполнено.",impl:"Техническое внедрение по статусам: передано, в работе, блокер, выполнено. Красная рамка — блокер внедрения.",design:"Дизайн (заставки, баннеры, генерации) по статусам: передано, в работе, блокер, выполнено.",tp:"Финиш: кого пора передавать в ТП и кто уже передан на поддержку."};const VIEWS=[["today","Сегодня"],["proj","Все точки"],["ping","Клиенты"],["mop","МОП"],["buy","Закупки"],["impl","Внедрение"],["design","Дизайн"],["tp","ТП"],["sla","SLA"]];
 const DEPTS=[["impl","Внедрение","toImpl"],["buy","Закупки / доставки","toBuy"],["design","Дизайн","toDesign"]];
 const DST=["передано","в работе","блокер","выполнено"],DSTB=["передано","в работе","блокер","в доставке клиенту","выполнено"];
@@ -300,8 +301,8 @@ function render(){
   if(view==="today"){m.innerHTML=todayHtml();return}
   if(view==="sla"){m.innerHTML=slaHtml();return}
   if(view==="proj")m.innerHTML=layout==="table"?table(L.filter(c=>showClosed||!c.closed)):cols(STAGES.slice(0,showClosed?4:3).map((t,j)=>colHtml(t,L.filter(c=>calc(c).stage===j),"proj")));
-  else if(view==="ping"){const T=act.filter(tilt),P=act.filter(c=>c.from==="клиент"&&!tilt(c)),g=w=>P.filter(c=>waitBy(c)===w);
-    m.innerHTML=cols([colHtml("Ждёт проджект",g("проджект"),"ping"),colHtml("Ждёт внедрение",g("внедрение"),"ping"),colHtml("Ждут закупки",g("закупки"),"ping"),colHtml("Ждёт дизайн",g("дизайн"),"ping"),colHtml("Не указано, кто ждёт",g(""),"ping"),colHtml("Тильт: молчит 30+ дней",T,"ping")])}
+  else if(view==="ping"){const T=act.filter(tilt),LT=act.filter(later),P=act.filter(c=>c.from==="клиент"&&!tilt(c)&&!later(c)),g=w=>P.filter(c=>waitBy(c)===w);
+    m.innerHTML=cols([colHtml("Ждёт проджект",g("проджект"),"ping"),colHtml("Ждёт внедрение",g("внедрение"),"ping"),colHtml("Ждут закупки",g("закупки"),"ping"),colHtml("Ждёт дизайн",g("дизайн"),"ping"),colHtml("Не указано, кто ждёт",g(""),"ping"),colHtml("Тильт: молчит 30+ дней",T,"ping"),colHtml("Отложены до даты контакта",LT.sort((a,b)=>a.next<b.next?-1:1),"ping")])}
   else if(view==="mop"){const mops=[...new Set(act.filter(onMop).map(c=>c.mop||"без менеджера"))].sort();
     m.innerHTML=cols(mops.map(n=>colHtml(n,act.filter(c=>(c.mop||"без менеджера")===n&&onMop(c)),"mop")))}
   else if(view==="tp")m.innerHTML=cols([colHtml("Отделы готовы, пора передавать в ТП",act.filter(c=>{const s=calc(c);return s.stage===1&&s.allDone}),"proj"),colHtml("Передан в ТП",L.filter(c=>c.tp&&!c.closed),"proj")]);
@@ -316,7 +317,8 @@ const cliWait=c=>c.from==="клиент"||/клиент/i.test(c.wait||"");
 function startSince(c){return ago(c.meet)??ago(c.created)}
 function todos(){
   const out=[],add=(g,c,why,key)=>{if((c.snz||{})[key]!==TODAY)out.push({g,c,why,key})};
-  clients.filter(c=>!fin(c)&&(!mopF||c.mop===mopF)).forEach(c=>{const s=calc(c);
+  clients.filter(c=>!fin(c)&&!later(c)&&(!mopF||c.mop===mopF)).forEach(c=>{const s=calc(c);
+    if(pd(c.next)&&ago(c.next)>=0)add(6,c,`запланирован контакт на ${ru(c.next)}${c.wait?" · "+c.wait.slice(0,80):""}`,"next");
     ["impl","buy","design"].forEach(k=>{const d=s.dep[k];if(!d.need||!d.date||d.st==="выполнено")return;const n=dd(d.date,today);
       if(n<0)add(0,c,`${DEPN[k]}: просрочено на ${days(-n)}`,"late"+k);else if(n<=1)add(1,c,`${DEPN[k]}: срок ${n===0?"сегодня":"завтра"}`,"due"+k)});
     {const B=[];["impl","buy","design"].forEach(k=>{const d=s.dep[k];if(!d.need||d.st!=="блокер"||cliWait(c))return;const b=blkSince(c,k);if(b!=null&&b<3)return;B.push(DEPN[k]+(b!=null?" "+days(b):""))});
@@ -326,9 +328,9 @@ function todos(){
       if(a!=null&&a>=7&&rest.length)add(4,c,`старт ${days(a)}: ${ko.length?"ждём заявку от КО ("+c.mop+"), ":""}не хватает: ${rest.join(", ")}`,"start")}
     if(s.stage===1&&s.allDone)add(5,c,"все отделы готовы, можно передавать в ТП","tp")});
   return out}
-const TG=["Просрочено","Срок сегодня или завтра","Блокеры (3+ дня, ждём не клиента)","Пингануть клиента","Дожать старт (7+ дней)","Пора в ТП"];
+const TG=["Просрочено","Срок сегодня или завтра","Блокеры (3+ дня, ждём не клиента)","Пингануть клиента","Дожать старт (7+ дней)","Пора в ТП","Связаться по плану"];
 function todayHtml(){const T=todos();
-  return `<div class="pn" style="margin-bottom:10px"><h3>Сегодня ${T.length} ${plural(T.length,"дело","дела","дел")}</h3></div>`+(TG.map((t,g)=>{const L=T.filter(x=>x.g===g);if(!L.length)return "";
+  return `<div class="pn" style="margin-bottom:10px"><h3>Сегодня ${T.length} ${plural(T.length,"дело","дела","дел")}</h3></div>`+([6,0,1,2,3,4,5].map(g=>{const t=TG[g];const L=T.filter(x=>x.g===g);if(!L.length)return "";
     return `<div class="pn" style="margin-bottom:10px"><h3>${t} <span class="pill">${L.length}</span></h3>${L.map(x=>`<div class="drow" style="border-top:1px solid var(--line);padding-top:6px"><button class="btn" data-open="${esc(x.c.id)}" style="text-align:left;flex:1"><b>${esc(x.c.name)}</b><div class="meta">${esc(x.why)}</div></button>${x.g===3?`<button class="btn" data-pinged="${esc(x.c.id)}">Пинганула</button>`:""}<button class="btn" data-snz="${esc(x.c.id)}|${x.key}">Перенос на завтра</button></div>`).join("")}</div>`}).join("")||'<div class="pn">На сегодня всё чисто.</div>')}
 /* sla dashboard */
 const SLA_FROM="2026-12-01",TRACK_FROM="2026-12-14";
@@ -477,7 +479,7 @@ function page(){
    <div class="tile"><small>Статус</small><b class="sm" style="${stCls}">${esc(stTxt)}</b></div></div>
   <div class="grid"><div style="display:flex;flex-direction:column;gap:12px">
    <div class="pn"><h3>Отделы</h3>${gantt(c,s)}<div style="border-top:1px solid var(--line);padding-top:8px;max-width:260px">${c.tp?`<div><b>Передан в ТП</b> <span class="meta">${pd(c.tp)?ru(c.tp):"дата не записана"}</span></div><button class="btn" data-tp="0" style="margin-top:6px">Вернуть в работу</button>`:`<button class="btn" data-tp="1">Передано в ТП</button>`}<div class="meta">Дата передачи ставится сама. После передачи работа проджекта по клиенту завершена.</div></div></div>
-   <div class="pn"><h3>Чего ждём и от кого</h3><div class="f2"><label>От кого<select data-f="from">${opt(FROM,c.from)}</select></label><label>Кто ждёт<select data-f="waitBy">${opt(WBY,c.waitBy||"")}</select></label></div><div class="f2">${inp(c,"last","Клиент последний раз писал","date")}${inp(c,"ping","Наш последний пинг","date")}</div><button class="btn" id="pingedNow" style="align-self:flex-start">Пинганула сегодня</button><div class="meta">${tilt(c)?"В тильте: молчит "+days(calc(c).quiet)+". ":""}Даты ставит вечерний скрипт по телеге; для чатов в MAX и звонков можно поставить руками. 30+ дней тишины = тильт.</div><div class="nadd"><input id="waitIn" placeholder="Новая ждулка: чего ждём…"><button class="btn" id="addWait">Добавить</button></div>
+   <div class="pn"><h3>Чего ждём и от кого</h3><div class="f2"><label>От кого<select data-f="from">${opt(FROM,c.from)}</select></label><label>Кто ждёт<select data-f="waitBy">${opt(WBY,c.waitBy||"")}</select></label></div><div class="f2">${inp(c,"last","Клиент последний раз писал","date")}${inp(c,"ping","Наш последний пинг","date")}${inp(c,"next","Следующий контакт запланирован","date")}</div><button class="btn" id="pingedNow" style="align-self:flex-start">Пинганула сегодня</button><div class="meta">${tilt(c)?"В тильте: молчит "+days(calc(c).quiet)+". ":""}Даты ставит вечерний скрипт по телеге; для чатов в MAX и звонков можно поставить руками. 30+ дней тишины = тильт.</div><div class="nadd"><input id="waitIn" placeholder="Новая ждулка: чего ждём…"><button class="btn" id="addWait">Добавить</button></div>
     ${wnorm(c).map((x,i)=>({x,i})).reverse().map(({x,i})=>`<div class="note${x.done?" dn":""}"><small>${esc(x.d||"раньше")}${x.by?" · оставил(а): "+esc(x.by):""}${x.from?" · от: "+esc(x.from):""}${x.done?" · получено "+esc(x.done)+(x.doneBy?" ("+esc(x.doneBy)+")":""):""}</small>${esc(x.t)}${x.done?"":`<button class="wd" data-wd="${i}">получено</button>`}</div>`).join("")||'<div class="meta">Пока ничего не ждём</div>'}</div>
    <div class="pn"><h3>Заметки</h3><div class="nadd"><input id="noteIn" placeholder="Написать заметку…"><button class="btn" id="addNote">Добавить</button></div>
     ${notes.map(n=>`<div class="note"><small>${esc(n.d)}${n.by?" · автор: "+esc(n.by):""}</small>${esc(n.t)}</div>`).join("")||'<div class="meta">Пока нет заметок</div>'}</div>
@@ -501,13 +503,13 @@ function page(){
 }
 function openPage(id){open=id;confirmDel=false;$("listUI").hidden=true;$("page").hidden=false;page();scrollTo(0,0)}
 function closePage(){open=null;confirmDel=false;$("page").hidden=true;$("listUI").hidden=false;render()}
-const LABEL={paid:"оплата и договор",meet:"встреча",chat:"чат и письмо",toImpl:"передача во внедрение",toBuy:"передача в закупки",toDesign:"передача в дизайн",impl:"внедрение",buy:"закупки",design:"дизайн",closed:"отказ / возврат",tp:"передан в ТП",implD:"срок внедрения",buyD:"срок закупок",designD:"срок дизайна",from:"ждём от",waitBy:"кто ждёт",mop:"менеджер",last:"клиент писал",ping:"наш пинг",letterD:"первое письмо"};
+const LABEL={paid:"оплата и договор",meet:"встреча",chat:"чат и письмо",toImpl:"передача во внедрение",toBuy:"передача в закупки",toDesign:"передача в дизайн",impl:"внедрение",buy:"закупки",design:"дизайн",closed:"отказ / возврат",tp:"передан в ТП",implD:"срок внедрения",buyD:"срок закупок",designD:"срок дизайна",from:"ждём от",waitBy:"кто ждёт",mop:"менеджер",last:"клиент писал",ping:"наш пинг",next:"следующий контакт",letterD:"первое письмо"};
 const pending={};
 async function save(id,k,v,extra){
   const c=clients.find(x=>x.id===id);if(!c||!col)return;
   const DK={toImpl:"impl",toBuy:"buy",toDesign:"design"}[k];if(DK){extra={...(extra||{})};if(v==="не нужно")extra[DK]="не нужно";else if(c[DK]==="не нужно")extra[DK]=""}
   const patch={[k]:v,...(extra||{})};
-  if(LABEL[k]){const val=typeof v==="boolean"?(v?"✓":"снято"):(/D$|^meet$|^tp$|^last$|^ping$/.test(k)?ru(v):v)||"очищено";patch.log=[...(c.log||[]),`${new Date().toLocaleDateString("ru-RU")}: ${LABEL[k]} — ${val}`].slice(-60)}
+  if(LABEL[k]){const val=typeof v==="boolean"?(v?"✓":"снято"):(/D$|^meet$|^tp$|^last$|^ping$|^next$/.test(k)?ru(v):v)||"очищено";patch.log=[...(c.log||[]),`${new Date().toLocaleDateString("ru-RU")}: ${LABEL[k]} — ${val}`].slice(-60)}
   try{await col.doc(id).update(patch);setStatus("Сохранено")}catch(e){setStatus("Не сохранилось, попробуй ещё раз.",true)}
 }
 const isText=el=>el.tagName==="TEXTAREA"||/^(text|url)$/.test(el.type);
