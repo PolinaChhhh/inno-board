@@ -107,6 +107,7 @@ h3{font-size:14px}
 .views .seg button[aria-pressed="true"],#views button[aria-pressed="true"]{background:var(--fg);color:var(--bg)}
 .sel,.search{border-radius:12px;border:1px solid var(--line);background:var(--surface)}
 .col{background:transparent;border:1px solid var(--line);border-radius:20px;padding:12px}
+html[data-focus] #main .col,html[data-focus] #main>.pn{opacity:.35;filter:grayscale(1);transition:opacity .15s,filter .15s}html[data-focus] #main .col:hover,html[data-focus] #main>.pn:hover{opacity:1;filter:none}
 .col-h{font-family:Unbounded,Manrope,sans-serif;font-weight:600;font-size:13px}
 .col-h span{background:var(--accent);color:var(--on);border-radius:999px;padding:0 8px;font-size:12px;font-family:Manrope,sans-serif;font-weight:800}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 14px;transition:border-color .12s}
@@ -154,7 +155,7 @@ body.ro [data-tp],body.ro [data-pinged],body.ro [data-snz],body.ro #pingedNow,bo
   <div class="row">
     <h1>Доска клиентов</h1>
     <div class="left">
-      <div class="seg" id="theme" aria-label="Тема"><button data-th="light">☀ Светлая</button><button data-th="dark">☾ Тёмная</button></div>
+      <div class="seg" id="theme" aria-label="Тема"><button data-th="light">☀ Светлая</button><button data-th="dark">☾ Тёмная</button><button id="focusT" aria-pressed="false">◎ Фокус</button></div>
       
       <span class="who" id="who"></span><button class="btn" id="logout">Выйти</button>
       <button class="btn pri" id="add">+ Клиент</button>
@@ -220,6 +221,8 @@ const okUrl=u=>/^https:\/\//.test(u||"");
 /* theme */
 function setTheme(t){document.documentElement.dataset.theme=t;try{localStorage.setItem("inno-theme",t)}catch(e){}
   document.querySelectorAll("[data-th]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.th===t))}
+function setFocus(on){if(on)document.documentElement.dataset.focus="1";else delete document.documentElement.dataset.focus;try{localStorage.setItem("inno-focus",on?"1":"")}catch(e){}const b=document.getElementById("focusT");if(b)b.setAttribute("aria-pressed",!!on)}
+{let f="";try{f=localStorage.getItem("inno-focus")}catch(e){}setFocus(f==="1")}
 {let t=null;try{t=localStorage.getItem("inno-theme")}catch(e){}
  if(!t)t=document.documentElement.dataset.theme==="dark"||(!document.documentElement.dataset.theme&&matchMedia("(prefers-color-scheme: dark)").matches)?"dark":"light";setTheme(t)}
 
@@ -306,7 +309,9 @@ function render(){
   else if(view==="mop"){const mops=[...new Set(act.filter(onMop).map(c=>c.mop||"без менеджера"))].sort();
     m.innerHTML=cols(mops.map(n=>colHtml(n,act.filter(c=>(c.mop||"без менеджера")===n&&onMop(c)),"mop")))}
   else if(view==="tp")m.innerHTML=cols([colHtml("Отделы готовы, пора передавать в ТП",act.filter(c=>{const s=calc(c);return s.stage===1&&s.allDone}),"proj"),colHtml("Передан в ТП",L.filter(c=>c.tp&&!c.closed),"proj")]);
-  else m.innerHTML=cols(dst(view).map(st=>colHtml(st[0].toUpperCase()+st.slice(1),act.filter(c=>{const d=calc(c).dep[view];return d.need&&(d.hand==="✓"||d.st)&&(d.st||"передано")===st}),view)));
+  else{const inDep=c=>{const d=calc(c).dep[view];return d.need&&(d.hand==="✓"||d.st)},hot=c=>{const d=calc(c).dep[view];return d.st!=="выполнено"&&d.date&&dd(d.date,today)<=0};
+    const H=act.filter(c=>inDep(c)&&hot(c)).sort((a,b)=>calc(a).dep[view].date-calc(b).dep[view].date);
+    m.innerHTML=cols([colHtml("Срок горит: сегодня или просрочен",H,view),...dst(view).map(st=>colHtml(st[0].toUpperCase()+st.slice(1),act.filter(c=>inDep(c)&&!hot(c)&&(calc(c).dep[view].st||"передано")===st),view))])}
 }
 /* today */
 const DEPN={impl:"внедрение",buy:"закупки",design:"дизайн"};
@@ -329,8 +334,11 @@ function todos(){
     if(s.stage===1&&s.allDone)add(5,c,"все отделы готовы, можно передавать в ТП","tp")});
   return out}
 const TG=["Просрочено","Срок сегодня или завтра","Блокеры (3+ дня, ждём не клиента)","Пингануть клиента","Дожать старт (7+ дней)","Пора в ТП","Связаться по плану"];
+let oneQ=null,oneI=0;
+const todoOrder=T=>[6,0,1,2,3,4,5].flatMap(g=>T.filter(x=>x.g===g));
+function oneGo(i){oneI=i;if(!oneQ||oneI>=oneQ.length){oneQ=null;closePage();return}openPage(oneQ[oneI].c.id)}
 function todayHtml(){const T=todos();
-  return `<div class="pn" style="margin-bottom:10px"><h3>Сегодня ${T.length} ${plural(T.length,"дело","дела","дел")}</h3></div>`+([6,0,1,2,3,4,5].map(g=>{const t=TG[g];const L=T.filter(x=>x.g===g);if(!L.length)return "";
+  return `<div class="pn" style="margin-bottom:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h3 style="margin:0">Сегодня ${T.length} ${plural(T.length,"дело","дела","дел")}</h3>${T.length?'<button class="btn" id="oneStart">По одной →</button>':""}</div>`+([6,0,1,2,3,4,5].map(g=>{const t=TG[g];const L=T.filter(x=>x.g===g);if(!L.length)return "";
     return `<div class="pn" style="margin-bottom:10px"><h3>${t} <span class="pill">${L.length}</span></h3>${L.map(x=>`<div class="drow" style="border-top:1px solid var(--line);padding-top:6px"><button class="btn" data-open="${esc(x.c.id)}" style="text-align:left;flex:1"><b>${esc(x.c.name)}</b><div class="meta">${esc(x.why)}</div></button>${x.g===3?`<button class="btn" data-pinged="${esc(x.c.id)}">Пинганула</button>`:""}<button class="btn" data-snz="${esc(x.c.id)}|${x.key}">Перенос на завтра</button></div>`).join("")}</div>`}).join("")||'<div class="pn">На сегодня всё чисто.</div>')}
 /* sla dashboard */
 const SLA_FROM="2026-12-01",TRACK_FROM="2026-12-14";
@@ -471,6 +479,7 @@ function page(){
   const stCls=c.closed?"color:var(--bad)":fin(c)?"color:var(--ok)":s.blk.length||s.late?"color:var(--bad)":"color:var(--ok)";
   const nl=(c.notes||[]).slice();if(c.note&&!nl.some(n=>n.t===c.note))nl.unshift({d:"из таблицы",t:c.note});const notes=nl.reverse();
   $("page").innerHTML=`<div class="wrap" style="max-width:none;gap:12px">
+  ${oneQ&&oneQ[oneI]&&oneQ[oneI].c.id===c.id?`<div class="pn" style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;border:2px solid var(--accent)"><b>${oneI+1} из ${oneQ.length}</b><span>${esc(TG[oneQ[oneI].g])}: ${esc(oneQ[oneI].why)}</span><span style="flex:1"></span><button class="btn" id="oneDone">Готово, дальше</button><button class="btn" id="oneSkip">Пропустить</button><button class="btn" id="oneStop">Закончить</button></div>`:""}
   <button class="btn back" id="close">← К списку</button>
   <div><h2>${esc(c.name||"Новый клиент")}</h2><div class="meta">${esc(prodLine(c))} · ${esc(c.mop||"менеджер не указан")}</div></div>
   <div class="track">${STAGES.filter((x,j)=>j<3||c.closed).map((x,j)=>`<span class="${j<s.stage?"past":j===s.stage?"cur":""}">${x}</span>`).join("")}</div>
@@ -502,7 +511,7 @@ function page(){
   if(RO)$("page").querySelectorAll("input,select,textarea").forEach(e=>e.disabled=true);
 }
 function openPage(id){open=id;confirmDel=false;$("listUI").hidden=true;$("page").hidden=false;page();scrollTo(0,0)}
-function closePage(){open=null;confirmDel=false;$("page").hidden=true;$("listUI").hidden=false;render()}
+function closePage(){if(oneQ&&oneI<oneQ.length&&open)oneQ=null;open=null;confirmDel=false;$("page").hidden=true;$("listUI").hidden=false;render()}
 const LABEL={paid:"оплата и договор",meet:"встреча",chat:"чат и письмо",toImpl:"передача во внедрение",toBuy:"передача в закупки",toDesign:"передача в дизайн",impl:"внедрение",buy:"закупки",design:"дизайн",closed:"отказ / возврат",tp:"передан в ТП",implD:"срок внедрения",buyD:"срок закупок",designD:"срок дизайна",from:"ждём от",waitBy:"кто ждёт",mop:"менеджер",last:"клиент писал",ping:"наш пинг",next:"следующий контакт",letterD:"первое письмо"};
 const pending={};
 async function save(id,k,v,extra){
@@ -529,10 +538,15 @@ async function addNote(){const i=$("noteIn"),t=i&&i.value.trim();if(!t||!open)re
 document.addEventListener("keydown",e=>{if(e.target.id==="noteIn"&&e.key==="Enter"){e.preventDefault();addNote()}else if(e.target.id==="waitIn"&&e.key==="Enter"){e.preventDefault();addWait()}else if(e.key==="Escape"&&open)closePage()});
 document.addEventListener("click",async e=>{
   const th=e.target.closest("[data-th]");if(th){setTheme(th.dataset.th);return}
+  if(e.target.closest("#focusT")){setFocus(!document.documentElement.dataset.focus);return}
   const v=e.target.closest("[data-v]");if(v){view=v.dataset.v;render();return}
   const l=e.target.closest("[data-l]");if(l){layout=l.dataset.l;render();return}
   const o=e.target.closest("[data-open]");if(o){openPage(o.dataset.open);return}
   const id=e.target.id;
+  if(id==="oneStart"){oneQ=todoOrder(todos());oneGo(0);return}
+  if(id==="oneSkip"){oneGo(oneI+1);return}
+  if(id==="oneStop"){oneQ=null;closePage();return}
+  if(id==="oneDone"&&oneQ){const x=oneQ[oneI];if(!RO){const c=clients.find(y=>y.id===x.c.id);await col.doc(x.c.id).update({snz:{...((c&&c.snz)||{}),[x.key]:TODAY}})}oneGo(oneI+1);return}
   if(id==="close")closePage();
   if(id==="addNote")addNote();
   if(id==="addWait")addWait();
