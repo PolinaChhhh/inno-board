@@ -339,7 +339,7 @@ const todoOrder=T=>[6,0,1,2,3,4,5].flatMap(g=>T.filter(x=>x.g===g));
 function oneGo(i){oneI=i;if(!oneQ||oneI>=oneQ.length){oneQ=null;closePage();return}openPage(oneQ[oneI].c.id)}
 function todayHtml(){const T=todos();
   return `<div class="pn" style="margin-bottom:10px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h3 style="margin:0">Сегодня ${T.length} ${plural(T.length,"дело","дела","дел")}</h3>${T.length?'<button class="btn" id="oneStart">По одной →</button>':""}</div>`+([6,0,1,2,3,4,5].map(g=>{const t=TG[g];const L=T.filter(x=>x.g===g);if(!L.length)return "";
-    return `<div class="pn" style="margin-bottom:10px"><h3>${t} <span class="pill">${L.length}</span></h3>${L.map(x=>`<div class="drow" style="border-top:1px solid var(--line);padding-top:6px"><button class="btn" data-open="${esc(x.c.id)}" style="text-align:left;flex:1"><b>${esc(x.c.name)}</b><div class="meta">${esc(x.why)}</div></button>${x.g===3?`<button class="btn" data-pinged="${esc(x.c.id)}">Пинганула</button>`:""}<button class="btn" data-snz="${esc(x.c.id)}|${x.key}">Перенос на завтра</button></div>`).join("")}</div>`}).join("")||'<div class="pn">На сегодня всё чисто.</div>')}
+    return `<div class="pn" style="margin-bottom:10px"><h3>${t} <span class="pill">${L.length}</span></h3>${L.map(x=>`<div class="drow" style="border-top:1px solid var(--line);padding-top:6px"><button class="btn" data-open="${esc(x.c.id)}" style="text-align:left;flex:1"><b>${esc(x.c.name)}</b><div class="meta">${esc(x.why)}</div></button>${x.g===3||x.g===6?`<button class="btn" data-pinged="${esc(x.c.id)}">Пинганула</button>`:""}<button class="btn" data-snz="${esc(x.c.id)}|${x.key}">Перенос на завтра</button></div>`).join("")}</div>`}).join("")||'<div class="pn">На сегодня всё чисто.</div>')}
 /* sla dashboard */
 const SLA_FROM="2026-12-01",TRACK_FROM="2026-12-14";
 const rd=n=>`${n} раб. ${plural(n,"день","дня","дней")}`;
@@ -514,6 +514,8 @@ function openPage(id){open=id;confirmDel=false;$("listUI").hidden=true;$("page")
 function closePage(){if(oneQ&&oneI<oneQ.length&&open)oneQ=null;open=null;confirmDel=false;$("page").hidden=true;$("listUI").hidden=false;render()}
 const LABEL={paid:"оплата и договор",meet:"встреча",chat:"чат и письмо",toImpl:"передача во внедрение",toBuy:"передача в закупки",toDesign:"передача в дизайн",impl:"внедрение",buy:"закупки",design:"дизайн",closed:"отказ / возврат",tp:"передан в ТП",implD:"срок внедрения",buyD:"срок закупок",designD:"срок дизайна",from:"ждём от",waitBy:"кто ждёт",mop:"менеджер",last:"клиент писал",ping:"наш пинг",next:"следующий контакт",letterD:"первое письмо"};
 const pending={};
+/* пинганула: если запланированный контакт наступил или просрочен, он выполнен — очищаем */
+const pinged=id=>{const c=clients.find(x=>x.id===id),n=c&&pd(c.next);return save(id,"ping",TODAY,n&&n<=today?{next:""}:{})};
 async function save(id,k,v,extra){
   const c=clients.find(x=>x.id===id);if(!c||!col)return;
   const DK={toImpl:"impl",toBuy:"buy",toDesign:"design"}[k];if(DK){extra={...(extra||{})};if(v==="не нужно")extra[DK]="не нужно";else if(c[DK]==="не нужно")extra[DK]=""}
@@ -558,9 +560,9 @@ document.addEventListener("click",async e=>{
     await save(open,"tpq",null,{tpqs:[...(c.tpqs||[]),{t:c.tpq.t,at:c.tpq.at,end:new Date().toISOString(),w}].slice(-50),log:[...(c.log||[]),`${new Date().toLocaleDateString("ru-RU")}: ТП ответила, ждали ${w}`].slice(-60)})}
   if(id==="closeC"&&open){const w=($("whyIn").value||"").trim();await save(open,"closed",true,{closedWhy:w,closedD:new Date().toLocaleDateString("ru-RU"),closedBy:ME})}
   if(id==="reopen"&&open)await save(open,"closed",false);
-  const pg=e.target.closest("[data-pinged]");if(pg){await col.doc(pg.dataset.pinged).update({ping:TODAY});return}
+  const pg=e.target.closest("[data-pinged]");if(pg){await pinged(pg.dataset.pinged);return}
   const sz=e.target.closest("[data-snz]");if(sz){const [cid,key]=sz.dataset.snz.split("|");const c=clients.find(x=>x.id===cid);await col.doc(cid).update({snz:{...((c&&c.snz)||{}),[key]:TODAY}});return}
-  if(id==="pingedNow"&&open){await save(open,"ping",TODAY);return}
+  if(id==="pingedNow"&&open){await pinged(open);return}
   if(id==="copyLetter"&&open){const c=clients.find(x=>x.id===open);const t=letter(c);if(!RO&&!c.letterD)save(open,"letterD",TODAY);try{await navigator.clipboard.writeText(t);$("letterMsg").textContent="Скопировано. Проверь то, что в [скобках], и приложи дорожную карту."}catch(err){$("letterMsg").innerHTML='<textarea class="copybox" readonly></textarea>';const ta=$("letterMsg").querySelector("textarea");ta.value=t;ta.select()}return}
   if(id==="del"){confirmDel=true;page()}
   if(id==="delNo"){confirmDel=false;page()}
